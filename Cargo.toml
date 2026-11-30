@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 burn = { version = "0.22", features = ["wgpu", "dataset"] }
+hdf5-pure = "0.48"
 
 tracing = "0.1"
 tracing-subscriber = "0.3"
