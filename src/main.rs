@@ -1,3 +1,13 @@
+use burn::data::dataset::Dataset;
+
+mod data;
+
 fn main() {
-    println!("Hello Le World Model !");
+    let dataset = data::TwoRoomDataset::load("./data/tworoom_deflate.h5", 3);
+
+    let len = dataset.len();
+    for i in 0..len {
+        print!("\r{i}/{len}");
+        dataset.get(i).unwrap();
+    }
 }
