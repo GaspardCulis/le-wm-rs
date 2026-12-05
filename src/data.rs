@@ -73,7 +73,7 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             .unwrap();
         let action_rows = self
             .handles
-            .pixels
+            .action
             .read_f32_rows(window_index, self.window_size)
             .unwrap();
 
