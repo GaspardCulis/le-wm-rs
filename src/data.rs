@@ -78,7 +78,7 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             .read_f32_rows(window_index, self.window_size)
             .unwrap();
 
-        for i in 0..action_rows.len() / 2 {
+        for i in 0..self.window_size {
             let action_idx = i * 2;
             let action = [action_rows[action_idx], action_rows[action_idx + 1]];
 
