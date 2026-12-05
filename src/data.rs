@@ -15,6 +15,7 @@ pub struct TwoRoomDataset {
 struct Handles {
     ep_len: hdf5_pure::Dataset,
     ep_offset: hdf5_pure::Dataset,
+    ep_idx: hdf5_pure::Dataset,
     pixels: hdf5_pure::Dataset,
     action: hdf5_pure::Dataset,
 }
@@ -108,8 +109,58 @@ impl Handles {
         Self {
             ep_len: file.dataset("ep_len").unwrap(),
             ep_offset: file.dataset("ep_offset").unwrap(),
+            ep_idx: file.dataset("ep_idx").unwrap(),
             pixels: file.dataset("pixels").unwrap(),
             action: file.dataset("action").unwrap(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use burn::data::dataset::Dataset as _;
+
+    use crate::data::TwoRoomDataset;
+
+    const DATASET_PATH: &str = "./data/tworoom_deflate.h5";
+
+    #[test]
+    fn len_correct() {
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+
+        assert_eq!(dataset.len(), 890_809);
+    }
+
+    #[test]
+    fn episode_bounds_consistent() {
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+
+        let episode_lengths = dataset.handles.ep_len.read_i32().unwrap();
+        let episode_offsets = dataset.handles.ep_offset.read_i64().unwrap();
+        let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
+
+        for (ep_len, ep_start_index) in episode_lengths.into_iter().zip(episode_offsets) {
+            let ep_end_index = ep_start_index as i32 + ep_len - 1;
+
+            assert_eq!(
+                episode_indexes[ep_start_index as usize],
+                episode_indexes[ep_end_index as usize]
+            );
+        }
+    }
+
+    #[test]
+    fn window_indexes_valid() {
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+
+        let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
+
+        for valid_window_index in dataset.valid_window_indexes {
+            let valid_window_index = valid_window_index as usize;
+            assert_eq!(
+                episode_indexes[valid_window_index],
+                episode_indexes[valid_window_index + dataset.window_size as usize - 1]
+            );
         }
     }
 }
