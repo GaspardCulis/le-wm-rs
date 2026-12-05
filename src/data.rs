@@ -8,6 +8,15 @@ pub struct TwoRoomDataset {
     /// A precomputed vector of all valid window start indexes
     valid_window_indexes: Vec<u64>,
     file: File,
+    handles: Handles,
+}
+
+#[derive(Debug)]
+struct Handles {
+    ep_len: hdf5_pure::Dataset,
+    ep_offset: hdf5_pure::Dataset,
+    pixels: hdf5_pure::Dataset,
+    action: hdf5_pure::Dataset,
 }
 
 /// Start with the essentials
@@ -17,11 +26,11 @@ pub struct TwoRoomItem {
     action: [f32; 2],
 }
 
-fn compute_valid_window_indexes(dataset: &File, window_size: u64) -> Vec<u64> {
+fn compute_valid_window_indexes(handles: &Handles, window_size: u64) -> Vec<u64> {
     let mut valid_window_indexes = Vec::new();
 
-    let episode_lengths = dataset.dataset("ep_len").unwrap().read_i32().unwrap();
-    let episode_offsets = dataset.dataset("ep_offset").unwrap().read_i64().unwrap();
+    let episode_lengths = handles.ep_len.read_i32().unwrap();
+    let episode_offsets = handles.ep_offset.read_i64().unwrap();
 
     for (ep_len, ep_offset) in episode_lengths.into_iter().zip(episode_offsets) {
         let ep_len = ep_len as u64;
@@ -39,13 +48,15 @@ fn compute_valid_window_indexes(dataset: &File, window_size: u64) -> Vec<u64> {
 impl TwoRoomDataset {
     pub fn load<P: AsRef<std::path::Path>>(path: P, window_size: u64) -> Self {
         let file = File::open_streaming(path).unwrap();
+        let handles = Handles::new(&file);
 
-        let valid_window_indexes = compute_valid_window_indexes(&file, window_size);
+        let valid_window_indexes = compute_valid_window_indexes(&handles, window_size);
 
         Self {
             window_size,
             valid_window_indexes,
             file,
+            handles,
         }
     }
 }
@@ -56,15 +67,13 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
         let window_index = self.valid_window_indexes[index];
 
         let pixels_rows = self
-            .file
-            .dataset("pixels")
-            .unwrap()
+            .handles
+            .pixels
             .read_u8_rows(window_index, self.window_size)
             .unwrap();
         let action_rows = self
-            .file
-            .dataset("action")
-            .unwrap()
+            .handles
+            .pixels
             .read_f32_rows(window_index, self.window_size)
             .unwrap();
 
@@ -91,5 +100,16 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
 
     fn len(&self) -> usize {
         self.valid_window_indexes.len()
+    }
+}
+
+impl Handles {
+    fn new(file: &File) -> Self {
+        Self {
+            ep_len: file.dataset("ep_len").unwrap(),
+            ep_offset: file.dataset("ep_offset").unwrap(),
+            pixels: file.dataset("pixels").unwrap(),
+            action: file.dataset("action").unwrap(),
+        }
     }
 }
