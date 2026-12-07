@@ -1,6 +1,8 @@
 use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
+const IMAGE_SIZE_BYTES: usize = 3 * 224 * 224;
+
 #[derive(Debug)]
 pub struct TwoRoomDataset {
     /// The amount of timesteps in the context window
@@ -23,7 +25,7 @@ struct Handles {
 /// Start with the essentials
 #[derive(Debug)]
 pub struct TwoRoomItem {
-    pixels: [[[u8; 3]; 224]; 224],
+    pixels: [u8; IMAGE_SIZE_BYTES],
     action: [f32; 2],
 }
 
@@ -78,20 +80,14 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             .read_f32_rows(window_index, self.window_size)
             .unwrap();
 
-        for i in 0..self.window_size {
+        for i in 0..self.window_size as usize {
             let action_idx = i * 2;
             let action = [action_rows[action_idx], action_rows[action_idx + 1]];
 
-            let pixels_idx = i * 224 * 224 * 3;
-            let mut pixels = [[[0u8; 3]; 224]; 224];
+            let pixels_idx = i * IMAGE_SIZE_BYTES;
+            let mut pixels = [0; IMAGE_SIZE_BYTES];
 
-            for x in 0..224 {
-                for y in 0..224 {
-                    for c in 0..3 {
-                        pixels[x][y][c] = pixels_rows[pixels_idx + (224 * 3 * x) + (3 * y) + c];
-                    }
-                }
-            }
+            pixels.copy_from_slice(&pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)]);
 
             items.push(TwoRoomItem { pixels, action });
         }
