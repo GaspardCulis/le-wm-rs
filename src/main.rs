@@ -1,5 +1,6 @@
 use burn::data::dataset::Dataset;
 
+mod batcher;
 mod data;
 
 fn main() {

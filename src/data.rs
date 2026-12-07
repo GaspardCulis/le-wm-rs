@@ -1,7 +1,12 @@
 use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
-const IMAGE_SIZE_BYTES: usize = 3 * 224 * 224;
+pub const IMAGE_CHANNELS: usize = 3;
+pub const IMAGE_WIDTH: usize = 224;
+pub const IMAGE_HEIGHT: usize = 224;
+pub const IMAGE_SIZE_BYTES: usize = IMAGE_CHANNELS * IMAGE_WIDTH * IMAGE_HEIGHT;
+
+pub type Window<T> = Vec<T>;
 
 #[derive(Debug)]
 pub struct TwoRoomDataset {
@@ -25,8 +30,8 @@ struct Handles {
 /// Start with the essentials
 #[derive(Debug)]
 pub struct TwoRoomItem {
-    pixels: [u8; IMAGE_SIZE_BYTES],
-    action: [f32; 2],
+    pub pixels: [u8; IMAGE_SIZE_BYTES],
+    pub action: [f32; 2],
 }
 
 fn compute_valid_window_indexes(handles: &Handles, window_size: u64) -> Vec<u64> {
@@ -65,7 +70,7 @@ impl TwoRoomDataset {
 }
 
 impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
-    fn get(&self, index: usize) -> Result<Vec<TwoRoomItem>, DatasetError> {
+    fn get(&self, index: usize) -> Result<Window<TwoRoomItem>, DatasetError> {
         let mut items = Vec::with_capacity(self.window_size as usize);
         let window_index = self.valid_window_indexes[index];
 
