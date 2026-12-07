@@ -1,6 +1,6 @@
-use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
+use burn::{data::dataloader::batcher::Batcher, tensor::TensorData, Tensor};
 
-use crate::data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window};
+use crate::data::{TwoRoomItem, Window, IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH};
 
 #[derive(Debug, Default)]
 pub struct TwoRoomBatcher;
@@ -25,7 +25,7 @@ impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
                     .into_iter()
                     .map(|item| TensorData::from(item.pixels.as_slice()).convert::<f32>())
                     .map(|data| {
-                        Tensor::<2>::from_data(data, device)
+                        Tensor::<1>::from_data(data, device)
                             .reshape([
                                 1, // batch
                                 1, // window
