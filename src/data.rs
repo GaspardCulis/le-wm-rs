@@ -30,7 +30,7 @@ struct Handles {
 /// Start with the essentials
 #[derive(Debug)]
 pub struct TwoRoomItem {
-    pub pixels: [u8; IMAGE_SIZE_BYTES],
+    pub pixels: Vec<u8>,
     pub action: [f32; 2],
 }
 
@@ -90,9 +90,7 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             let action = [action_rows[action_idx], action_rows[action_idx + 1]];
 
             let pixels_idx = i * IMAGE_SIZE_BYTES;
-            let mut pixels = [0; IMAGE_SIZE_BYTES];
-
-            pixels.copy_from_slice(&pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)]);
+            let pixels = pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)].to_vec();
 
             items.push(TwoRoomItem { pixels, action });
         }

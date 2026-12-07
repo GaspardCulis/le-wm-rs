@@ -23,7 +23,7 @@ impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
             .map(|window| {
                 let window = window
                     .into_iter()
-                    .map(|item| TensorData::from(item.pixels.map(|p| p as f32)))
+                    .map(|item| TensorData::from(item.pixels.as_slice()).convert::<f32>())
                     .map(|data| {
                         Tensor::<2>::from_data(data, device)
                             .reshape([
