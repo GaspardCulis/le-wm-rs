@@ -29,13 +29,6 @@ fn empirical_cos_and_sin_mean(h: Tensor<1>, t: Tensor<1>) -> (Tensor<1>, Tensor<
 }
 
 fn column_score(h: Tensor<1>, t: Tensor<1>) -> Tensor<1> {
-    // Compute empirical cos and sin means
-    let h_len = h.dims()[0];
-    let h_2 = h.clone().reshape([h_len, 1]);
-
-    let t_len = t.dims()[0];
-    let t_2 = t.clone().reshape([1, t_len]);
-
     let (cos_mean, sin_mean) = empirical_cos_and_sin_mean(h.clone(), t.clone());
 
     let space = (cos_mean - (-t.square() / 2.0).exp()).square() + (sin_mean - 0.0).square();
