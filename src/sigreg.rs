@@ -10,11 +10,12 @@ fn random_directions(d: usize, m: usize, device: &Device) -> Tensor<2> {
 }
 
 /// Project a batch of latent-embeddings z with shape [B, d] along M normalized directions : [M, d].
-/// Returns a [B, M] tensor
+/// Returns a [B, M] tensor.
 fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
     z.matmul(directions.t())
 }
 
+/// Compute the mean of cos(h * t) and sin(h * t), where product by t is elementwise.
 fn empirical_cos_and_sin_mean(h: Tensor<1>, t: Tensor<1>) -> (Tensor<1>, Tensor<1>) {
     let h_len = h.dims()[0];
     let h = h.reshape([h_len, 1]);
