@@ -15,29 +15,28 @@ fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
     z.matmul(directions.t())
 }
 
-fn empirical_cos_mean(h: Tensor<1>, t: Tensor<1>) -> Tensor<1> {
+fn empirical_cos_and_sin_mean(h: Tensor<1>, t: Tensor<1>) -> (Tensor<1>, Tensor<1>) {
     let h_len = h.dims()[0];
     let h = h.reshape([h_len, 1]);
 
     let t_len = t.dims()[0];
     let t = t.reshape([1, t_len]);
 
-    h.matmul(t).cos().mean_dim(0).flatten(0, 1)
-}
+    let cos_mean = h.clone().matmul(t.clone()).cos().mean_dim(0).flatten(0, 1);
+    let sin_mean = h.matmul(t).sin().mean_dim(0).flatten(0, 1);
 
-fn empirical_sin_mean(h: Tensor<1>, t: Tensor<1>) -> Tensor<1> {
-    let h_len = h.dims()[0];
-    let h = h.reshape([h_len, 1]);
-
-    let t_len = t.dims()[0];
-    let t = t.reshape([1, t_len]);
-
-    h.matmul(t).sin().mean_dim(0).flatten(0, 1)
+    (cos_mean, sin_mean)
 }
 
 fn column_score(h: Tensor<1>, t: Tensor<1>) -> Tensor<1> {
-    let cos_mean = empirical_cos_mean(h.clone(), t.clone());
-    let sin_mean = empirical_sin_mean(h, t.clone());
+    // Compute empirical cos and sin means
+    let h_len = h.dims()[0];
+    let h_2 = h.clone().reshape([h_len, 1]);
+
+    let t_len = t.dims()[0];
+    let t_2 = t.clone().reshape([1, t_len]);
+
+    let (cos_mean, sin_mean) = empirical_cos_and_sin_mean(h.clone(), t.clone());
 
     let space = (cos_mean - (-t.square() / 2.0).exp()).square() + (sin_mean - 0.0).square();
     space.mean()
@@ -50,9 +49,7 @@ mod tests {
         tensor::{Device, Distribution, assert_shape},
     };
 
-    use crate::sigreg::column_score;
-
-    use super::{empirical_cos_mean, empirical_sin_mean, project, random_directions};
+    use super::{column_score, empirical_cos_and_sin_mean, project, random_directions};
 
     #[test]
     fn random_directions_normalized() {
@@ -111,7 +108,7 @@ mod tests {
         let h = Tensor::from_floats([-2.0, -1.0, 1.0, 2.0], &device);
         let t = Tensor::from_floats([0.5, 1.0, 2.0], &device);
 
-        let mean = empirical_cos_mean(h, t);
+        let (mean, _) = empirical_cos_and_sin_mean(h, t);
         assert_shape!(mean, [3]);
 
         let mean = mean.try_into_vec_as::<f32>().unwrap();
@@ -130,7 +127,7 @@ mod tests {
         let h = Tensor::from_floats([-1.0, -1.0, -1.0, 3.0], &device);
         let t = Tensor::from_floats([1.0], &device);
 
-        let mean = empirical_sin_mean(h, t);
+        let (_, mean) = empirical_cos_and_sin_mean(h, t);
         assert_shape!(mean, [1]);
 
         let mean = mean.try_into_scalar::<f32>().unwrap();
@@ -168,7 +165,7 @@ mod tests {
         let score = score.try_into_scalar::<f32>().unwrap();
         // Round to 2nd decimal
         let score = (score * 100.0).round() / 100.0;
-        // Score is rating wether we are looking at a normal distrib, lower is better sor here it should be close to 0.0
+        // Score is rating wether we are looking at a normal distribution, lower is better so here it should be close to 0.0
         assert_eq!(score, 0.0);
     }
 }
