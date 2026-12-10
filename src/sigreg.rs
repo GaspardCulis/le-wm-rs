@@ -161,4 +161,27 @@ mod tests {
         // Score is rating wether we are looking at a normal distribution, lower is better so here it should be close to 0.0
         assert_eq!(score, 0.0);
     }
+
+    #[test]
+    fn column_score_one_neg_one() {
+        let device = Device::default();
+
+        let h = Tensor::cat(
+            vec![
+                Tensor::full([500], -1.0, &device),
+                Tensor::full([500], 1.0, &device),
+            ],
+            0,
+        );
+        let t = Tensor::from_floats([0.5, 1.0, 2.0, 3.0], &device);
+
+        let score = column_score(h, t);
+        assert_shape!(score, [1]);
+
+        let score = score.try_into_scalar::<f32>().unwrap();
+        // Round to 2nd decimal
+        let score = (score * 100.0).round() / 100.0;
+        // Score is rating wether we are looking at a normal distribution, lower is better so here it should be close to 0.0
+        assert_eq!(score, 0.33);
+    }
 }
