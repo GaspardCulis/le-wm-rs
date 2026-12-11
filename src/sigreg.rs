@@ -1,4 +1,8 @@
-use burn::tensor::{Device, Distribution, Tensor};
+use burn::{
+    config::Config,
+    module::Module,
+    tensor::{Device, Distribution, Tensor, debug_assert_shape},
+};
 
 /// Sample M random directions of dimentionality d, as a [M, d] tensor.
 fn random_directions(d: usize, m: usize, device: &Device) -> Tensor<2> {
@@ -15,35 +19,90 @@ fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
     z.matmul(directions.t())
 }
 
+#[derive(Config, Debug)]
+pub struct SIGRegConfig {
+    embedding_size: usize,
+    #[config(default = 1024)]
+    num_proj: usize,
+    #[config(default = 17)]
+    num_sample_points: usize,
+}
+
 /// Simplified SIGReg loss implementation
-///
-/// Takes :
-/// - z: B batch of latent embeddings [B, d]
-/// - directions: M random directions of dims [M, d]
-/// - t: fixed grid of T evaluation points of shape [T] (the paper uses values uniformely distributed in [0.2, 4])
-///
-/// Returns a sigreg loss [1].
-pub fn sigreg(z: Tensor<2>, directions: Tensor<2>, t: Tensor<1>) -> Tensor<1> {
-    // 1. Project latent-embeddings along the randomly sampled directions
-    let h = project(z, directions); // [B, M]
+#[derive(Module, Debug)]
+pub struct SIGReg {
+    embedding_size: usize,
+    num_proj: usize,
+    t: Tensor<1>,
+}
 
-    // 2. Compute empirical cos and sin means of h*t
-    let t_3 = t.clone().unsqueeze::<3>(); // [1, 1, T]
-    let h = h.unsqueeze_dim::<3>(-1); // [B, M, 1]
+impl SIGRegConfig {
+    /// Create a module on the given device.
+    pub fn init(&self, device: &Device) -> SIGReg {
+        let mut t = Vec::<f32>::with_capacity(self.num_sample_points);
 
-    let ht = h.matmul(t_3); // [B, M, T]
-    let cos_mean = ht.clone().cos().mean_dim(0).squeeze_dim::<2>(0); // [M, T]
-    let sin_mean = ht.sin().mean_dim(0).squeeze_dim::<2>(0); // [M, T]
+        for i in 0..self.num_sample_points {
+            let frac = i as f32 / (self.num_sample_points - 1) as f32;
+            t.push(0.2 + (4.0 - 0.2) * frac);
+        }
 
-    // 3. Compute epps-pulley test
-    let t_2 = t.unsqueeze::<2>(); // [1, T]
+        SIGReg {
+            embedding_size: self.embedding_size,
+            num_proj: self.num_proj,
+            t: Tensor::from_floats(t.as_slice(), device),
+        }
+    }
+}
 
-    let epps_pulley = (cos_mean - (-t_2.square() / 2.0).exp()).square() + (sin_mean - 0.0).square(); // [M, T]
+impl SIGReg {
+    /// # Shapes
+    ///
+    /// - emb: [batch_size, num_timesteps, embedding_size]
+    pub fn forward(&self, emb: Tensor<3>) -> Tensor<1> {
+        debug_assert_shape!(emb, [_, _, self.embedding_size]);
 
-    // 4. Compute mean along the remaining dimensions
-    let direction_score = epps_pulley.mean_dim(1).squeeze_dim::<1>(1); // [M]
+        let directions = random_directions(self.embedding_size, self.num_proj, &self.t.device());
 
-    direction_score.mean() // [1]
+        let losses = emb
+            .iter_dim(1) // Iterate over the same timestep index for each batch
+            .map(|timesteps| {
+                Self::inner(timesteps.squeeze_dim(1), directions.clone(), self.t.clone())
+            })
+            .collect::<Vec<_>>();
+
+        Tensor::<1>::cat(losses, 0).mean()
+    }
+
+    /// Simple timestep agnostic implementation
+    ///
+    /// # Shapes
+    ///
+    /// - z: [batch_size, embedding_size]
+    /// - projections: [nom_proj, embedding_size]
+    /// - t: [T]
+    fn inner(z: Tensor<2>, directions: Tensor<2>, t: Tensor<1>) -> Tensor<1> {
+        // 1. Project latent-embeddings along the randomly sampled directions
+        let h = project(z, directions); // [B, M]
+
+        // 2. Compute empirical cos and sin means of h*t
+        let t_3 = t.clone().unsqueeze::<3>(); // [1, 1, T]
+        let h = h.unsqueeze_dim::<3>(-1); // [B, M, 1]
+
+        let ht = h.matmul(t_3); // [B, M, T]
+        let cos_mean = ht.clone().cos().mean_dim(0).squeeze_dim::<2>(0); // [M, T]
+        let sin_mean = ht.sin().mean_dim(0).squeeze_dim::<2>(0); // [M, T]
+
+        // 3. Compute epps-pulley test
+        let t_2 = t.unsqueeze::<2>(); // [1, T]
+
+        let epps_pulley =
+            (cos_mean - (-t_2.square() / 2.0).exp()).square() + (sin_mean - 0.0).square(); // [M, T]
+
+        // 4. Compute mean along the remaining dimensions
+        let direction_score = epps_pulley.mean_dim(1).squeeze_dim::<1>(1); // [M]
+
+        direction_score.mean() // [1]
+    }
 }
 
 #[cfg(test)]
@@ -53,7 +112,7 @@ mod tests {
         tensor::{Device, Distribution, assert_shape},
     };
 
-    use super::{project, random_directions, sigreg};
+    use super::{SIGReg, project, random_directions};
 
     #[test]
     fn random_directions_normalized() {
@@ -131,10 +190,10 @@ mod tests {
         let normal_z2 = Tensor::<2>::random([b, d / 2], Distribution::Normal(0.0, 1.0), &device);
         let normal_z = Tensor::cat(vec![normal_z1, normal_z2], 1);
 
-        let cheater_loss = sigreg(cheater_z, directions.clone(), t.clone())
+        let cheater_loss = SIGReg::inner(cheater_z, directions.clone(), t.clone())
             .try_into_scalar::<f32>()
             .unwrap();
-        let uniform_loss = sigreg(normal_z, directions, t)
+        let uniform_loss = SIGReg::inner(normal_z, directions, t)
             .try_into_scalar::<f32>()
             .unwrap();
 
