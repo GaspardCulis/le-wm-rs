@@ -104,4 +104,45 @@ mod tests {
         let proj = proj.reshape([8]).try_into_vec_as::<f32>().unwrap();
         assert_eq!(proj, vec![-2.0, 0.0, -1.0, 0.0, 1.0, 3.0, 2.0, 5.0]);
     }
+
+    #[test]
+    fn sigreg_find_cheater() {
+        let device = Device::default();
+
+        let d = 2;
+        let b = 1000;
+        let m = 256;
+
+        let t = Tensor::from_floats(
+            [
+                0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2,
+                3.4, 3.6, 3.8, 4.0,
+            ],
+            &device,
+        );
+        let directions = random_directions(d, m, &device);
+
+        // Cheater reuses embeddings from previous episode
+        let cheater_z1 = Tensor::<2>::random([b, d / 2], Distribution::Normal(0.0, 1.0), &device);
+        let cheater_z2 = (cheater_z1.clone().square() - 1.0) / 2.0f32.sqrt();
+        let cheater_z = Tensor::cat(vec![cheater_z1, cheater_z2], 1);
+
+        let normal_z1 = Tensor::<2>::random([b, d / 2], Distribution::Normal(0.0, 1.0), &device);
+        let normal_z2 = Tensor::<2>::random([b, d / 2], Distribution::Normal(0.0, 1.0), &device);
+        let normal_z = Tensor::cat(vec![normal_z1, normal_z2], 1);
+
+        let cheater_loss = sigreg(cheater_z, directions.clone(), t.clone())
+            .try_into_scalar::<f32>()
+            .unwrap();
+        let uniform_loss = sigreg(normal_z, directions, t)
+            .try_into_scalar::<f32>()
+            .unwrap();
+
+        assert!(
+            cheater_loss > uniform_loss * 20.0,
+            "Cheater was not caught (cl: {}, ul: {})",
+            cheater_loss,
+            uniform_loss
+        );
+    }
 }
