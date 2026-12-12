@@ -1,5 +1,6 @@
 use burn::data::dataset::Dataset;
 
+mod adaln;
 mod batcher;
 mod data;
 mod loss;
