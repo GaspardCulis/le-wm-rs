@@ -32,8 +32,8 @@ impl LeWMLoss {
     ///
     /// # Shapes
     ///
-    /// - predictor_emb: [batch_size, num_timesteps, embedding_size]
-    /// - encoder_emb: [batch_size, num_timesteps + 1, embedding_size]
+    /// - predictor_emb: `[batch_size, num_timesteps, embedding_size]`
+    /// - encoder_emb: `[batch_size, num_timesteps + 1, embedding_size]`
     pub fn forward(&self, predictor_emb: Tensor<3>, encoder_emb: Tensor<3>) -> Tensor<1> {
         let target_emb = encoder_emb.clone().slice_dim(1, 1..); // [batch_size, num_timesteps, embedding_size]
         let mse = (predictor_emb - target_emb).square().mean();
