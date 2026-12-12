@@ -2,7 +2,7 @@ use burn::data::dataset::Dataset;
 
 mod batcher;
 mod data;
-mod sigreg;
+mod loss;
 
 fn main() {
     let dataset = data::TwoRoomDataset::load("./data/tworoom_deflate.h5", 3);
