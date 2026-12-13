@@ -180,6 +180,18 @@ mod tests {
     }
 
     #[test]
+    fn weight_init() {
+        let device = Device::default();
+
+        let sigreg = SIGRegConfig::new(192).init(&device);
+        let sum = sigreg.weights.sum().try_into_scalar::<f32>().unwrap();
+
+        let sum = (sum * 100.0).round() / 100.0;
+
+        assert_eq!(sum, 2.50);
+    }
+
+    #[test]
     fn find_cheater() {
         let device = Device::default();
 
@@ -214,5 +226,26 @@ mod tests {
             cheater_loss,
             uniform_loss
         );
+    }
+
+    #[test]
+    fn batch_size_has_no_impact() {
+        let device = Device::default();
+
+        let sigreg = SIGRegConfig::new(192).init(&device);
+
+        let small_batch =
+            Tensor::<3>::random([128, 1, 192], Distribution::Normal(0.0, 1.0), &device);
+        let big_batch =
+            Tensor::<3>::random([1024, 1, 192], Distribution::Normal(0.0, 1.0), &device);
+
+        let small_batch_score = sigreg
+            .forward(small_batch)
+            .try_into_scalar::<f32>()
+            .unwrap();
+        let big_batch_score = sigreg.forward(big_batch).try_into_scalar::<f32>().unwrap();
+
+        assert_eq!(small_batch_score.round(), 1.0);
+        assert_eq!(big_batch_score.round(), 1.0);
     }
 }
