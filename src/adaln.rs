@@ -15,6 +15,7 @@ pub struct AdaLNConfig {
     epsilon: f32,
 }
 
+/// AdaLN-Zero
 #[derive(Module, Debug)]
 pub struct AdaLN {
     linear: Linear,
@@ -48,10 +49,7 @@ impl AdaLN {
         let [factor, offset] = {
             let factor_offset = self.linear.forward(cond); // [B, T, d*2]
 
-            factor_offset
-                .split(self.embedding_size, 2)
-                .try_into()
-                .unwrap()
+            factor_offset.chunk(2, 2).try_into().unwrap()
         };
 
         let norm = self.layer_norm(x);
