@@ -81,6 +81,8 @@ impl SIGReg {
     /// - projections: [nom_proj, embedding_size]
     /// - t: [T]
     fn inner(z: Tensor<2>, directions: Tensor<2>, t: Tensor<1>) -> Tensor<1> {
+        let batch_size = z.dims()[0] as f32;
+
         // 1. Project latent-embeddings along the randomly sampled directions
         let h = project(z, directions); // [B, M]
 
@@ -101,7 +103,7 @@ impl SIGReg {
         // 4. Compute mean along the remaining dimensions
         let direction_score = epps_pulley.mean_dim(1).squeeze_dim::<1>(1); // [M]
 
-        direction_score.mean() // [1]
+        direction_score.mean() * batch_size // [1]
     }
 }
 
