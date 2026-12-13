@@ -55,7 +55,8 @@ impl SIGRegConfig {
         let dt = (T_END - T_START) / (self.num_sample_points - 1) as f32;
         let window = (t.clone().square().neg() / 2.0).exp();
         let weights = Tensor::full([self.num_sample_points], dt * 2.0, device)
-            .slice_fill(-1..=0, dt)
+            .slice_fill([0], dt)
+            .slice_fill([-1], dt)
             * window;
 
         SIGReg {
