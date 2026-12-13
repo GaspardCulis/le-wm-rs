@@ -117,7 +117,7 @@ mod tests {
     use super::{SIGReg, project, random_directions};
 
     #[test]
-    fn random_directions_normalized() {
+    fn random_directions_are_normalized() {
         let device = Device::default();
 
         let directions = random_directions(192, 1024, &device);
@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn sigreg_find_cheater() {
+    fn find_cheater() {
         let device = Device::default();
 
         let d = 2;
