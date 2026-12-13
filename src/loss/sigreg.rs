@@ -33,23 +33,36 @@ pub struct SIGRegConfig {
 pub struct SIGReg {
     embedding_size: usize,
     num_proj: usize,
+    /// Integration points
     t: Tensor<1>,
+    /// Integration weights
+    weights: Tensor<1>,
 }
 
 impl SIGRegConfig {
     /// Create a module on the given device.
     pub fn init(&self, device: &Device) -> SIGReg {
-        let mut t = Vec::<f32>::with_capacity(self.num_sample_points);
+        const T_START: f32 = 0.0;
+        const T_END: f32 = 3.0;
 
+        let mut t = Vec::<f32>::with_capacity(self.num_sample_points);
         for i in 0..self.num_sample_points {
             let frac = i as f32 / (self.num_sample_points - 1) as f32;
-            t.push(0.2 + (4.0 - 0.2) * frac);
+            t.push(T_START + (T_END - T_START) * frac);
         }
+        let t = Tensor::from_floats(t.as_slice(), device);
+
+        let dt = (T_END - T_START) / (self.num_sample_points - 1) as f32;
+        let window = (t.clone().square().neg() / 2.0).exp();
+        let weights = Tensor::full([self.num_sample_points], dt * 2.0, device)
+            .slice_fill(-1..=0, dt)
+            * window;
 
         SIGReg {
             embedding_size: self.embedding_size,
             num_proj: self.num_proj,
-            t: Tensor::from_floats(t.as_slice(), device),
+            t,
+            weights,
         }
     }
 }
@@ -65,9 +78,7 @@ impl SIGReg {
 
         let losses = emb
             .iter_dim(1) // Iterate over the same timestep index for each batch
-            .map(|timesteps| {
-                Self::inner(timesteps.squeeze_dim(1), directions.clone(), self.t.clone())
-            })
+            .map(|timesteps| self.inner(timesteps.squeeze_dim(1), directions.clone()))
             .collect::<Vec<_>>();
 
         Tensor::<1>::cat(losses, 0).mean()
@@ -80,14 +91,14 @@ impl SIGReg {
     /// - z: [batch_size, embedding_size]
     /// - projections: [nom_proj, embedding_size]
     /// - t: [T]
-    fn inner(z: Tensor<2>, directions: Tensor<2>, t: Tensor<1>) -> Tensor<1> {
+    fn inner(&self, z: Tensor<2>, directions: Tensor<2>) -> Tensor<1> {
         let batch_size = z.dims()[0] as f32;
 
         // 1. Project latent-embeddings along the randomly sampled directions
         let h = project(z, directions); // [B, M]
 
         // 2. Compute empirical cos and sin means of h*t
-        let t_3 = t.clone().unsqueeze::<3>(); // [1, 1, T]
+        let t_3 = self.t.clone().unsqueeze::<3>(); // [1, 1, T]
         let h = h.unsqueeze_dim::<3>(-1); // [B, M, 1]
 
         let ht = h.matmul(t_3); // [B, M, T]
@@ -95,13 +106,14 @@ impl SIGReg {
         let sin_mean = ht.sin().mean_dim(0).squeeze_dim::<2>(0); // [M, T]
 
         // 3. Compute epps-pulley test
-        let t_2 = t.unsqueeze::<2>(); // [1, T]
+        let t_2 = self.t.clone().unsqueeze::<2>(); // [1, T]
 
         let epps_pulley =
             (cos_mean - (-t_2.square() / 2.0).exp()).square() + (sin_mean - 0.0).square(); // [M, T]
 
-        // 4. Compute mean along the remaining dimensions
-        let direction_score = epps_pulley.mean_dim(1).squeeze_dim::<1>(1); // [M]
+        // 4. Compute integral
+        let weights = self.weights.clone().unsqueeze::<2>(); // [1, T]
+        let direction_score = (epps_pulley * weights).sum_dim(1); // [M]
 
         direction_score.mean() * batch_size // [1]
     }
@@ -114,7 +126,7 @@ mod tests {
         tensor::{Device, Distribution, assert_shape},
     };
 
-    use super::{SIGReg, project, random_directions};
+    use super::{SIGRegConfig, project, random_directions};
 
     #[test]
     fn random_directions_are_normalized() {
@@ -174,13 +186,7 @@ mod tests {
         let b = 1000;
         let m = 256;
 
-        let t = Tensor::from_floats(
-            [
-                0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2,
-                3.4, 3.6, 3.8, 4.0,
-            ],
-            &device,
-        );
+        let sigreg = SIGRegConfig::new(m).init(&device);
         let directions = random_directions(d, m, &device);
 
         // Cheater reuses embeddings from previous episode
@@ -192,10 +198,12 @@ mod tests {
         let normal_z2 = Tensor::<2>::random([b, d / 2], Distribution::Normal(0.0, 1.0), &device);
         let normal_z = Tensor::cat(vec![normal_z1, normal_z2], 1);
 
-        let cheater_loss = SIGReg::inner(cheater_z, directions.clone(), t.clone())
+        let cheater_loss = sigreg
+            .inner(cheater_z, directions.clone())
             .try_into_scalar::<f32>()
             .unwrap();
-        let uniform_loss = SIGReg::inner(normal_z, directions, t)
+        let uniform_loss = sigreg
+            .inner(normal_z, directions)
             .try_into_scalar::<f32>()
             .unwrap();
 
