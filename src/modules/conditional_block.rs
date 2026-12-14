@@ -68,19 +68,127 @@ impl ConditionalBlock {
     ///
     /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`
     pub fn forward(&self, emb: Tensor<3>, cond: Tensor<3>) -> Tensor<3> {
+        let x = emb;
+
+        let x = self
+            .adaln_attention
+            .forward_apply(x, cond.clone(), |x| self.forward_attention(x));
+
+        self.adaln_mlp
+            .forward_apply(x, cond, |x| self.mlp.forward(x))
+    }
+
+    /// Forward attention layer using autoregressive mask.
+    ///
+    /// # Shapes
+    ///
+    /// - emb : `[batch_size, num_timesteps, embedding_size]`
+    fn forward_attention(&self, emb: Tensor<3>) -> Tensor<3> {
         let batch_size = emb.dims()[0];
         let seq_length = emb.dims()[1];
         let mask_attn = generate_autoregressive_mask(batch_size, seq_length, &emb.device());
 
-        let x = emb;
+        let x = MhaInput::self_attn(emb).mask_attn(mask_attn);
 
-        let x = self.adaln_attention.forward_apply(x, cond.clone(), |x| {
-            let x = MhaInput::self_attn(x).mask_attn(mask_attn);
+        self.attention.forward(x).context
+    }
+}
 
-            self.attention.forward(x).context
-        });
+#[cfg(test)]
+mod tests {
+    use burn::{
+        Tensor,
+        tensor::{Distribution, assert_shape, s},
+    };
 
-        self.adaln_mlp
-            .forward_apply(x, cond, |x| self.mlp.forward(x))
+    use super::ConditionalBlockConfig;
+
+    #[test]
+    fn init_is_identity() {
+        let device = Default::default();
+
+        let embedding_size = 32;
+        let action_embedding_size = 24;
+        let block = ConditionalBlockConfig::new()
+            .with_embedding_size(embedding_size)
+            .with_action_embedding_size(action_embedding_size)
+            .init(&device);
+
+        let emb = Tensor::<3>::random(
+            [1, 3, embedding_size],
+            Distribution::Uniform(0.0, 1.0),
+            &device,
+        );
+        let cond = Tensor::<3>::random(
+            [1, 3, action_embedding_size],
+            Distribution::Uniform(0.0, 1.0),
+            &device,
+        );
+
+        let pred_emb = block.forward(emb.clone(), cond);
+
+        assert_shape!(pred_emb, [1, 3, embedding_size]);
+
+        let emb = emb.try_into_vec_as::<f32>().unwrap();
+        let pred_emb = pred_emb.try_into_vec_as::<f32>().unwrap();
+
+        assert_eq!(emb, pred_emb);
+    }
+
+    #[test]
+    fn attention_mask_no_cheat() {
+        let device = Default::default();
+
+        let embedding_size = 32;
+        let block = ConditionalBlockConfig::new()
+            .with_embedding_size(embedding_size)
+            .init(&device);
+
+        let emb = Tensor::<3>::random([1, 3, embedding_size], Distribution::Default, &device);
+
+        let pred_emb_1 = block.forward_attention(emb.clone());
+
+        assert_shape!(pred_emb_1, [1, 3, embedding_size]);
+
+        // Change last timestep embedding
+        let new_last_embedding =
+            Tensor::random([1, 1, embedding_size], Distribution::Default, &device);
+        let emb = emb.slice_assign(s![0, -1, ..], new_last_embedding);
+
+        let pred_emb_2 = block.forward_attention(emb);
+
+        let pe_1_t0 = pred_emb_1
+            .clone()
+            .slice(s![0, 0, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+        let pe_1_t1 = pred_emb_1
+            .clone()
+            .slice(s![0, 1, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+        let pe_1_t2 = pred_emb_1
+            .slice(s![0, 2, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+
+        let pe_2_t0 = pred_emb_2
+            .clone()
+            .slice(s![0, 0, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+        let pe_2_t1 = pred_emb_2
+            .clone()
+            .slice(s![0, 1, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+        let pe_2_t2 = pred_emb_2
+            .slice(s![0, 2, ..])
+            .try_into_vec_as::<f32>()
+            .unwrap();
+
+        assert_eq!(pe_1_t0, pe_2_t0);
+        assert_eq!(pe_1_t1, pe_2_t1);
+        assert_ne!(pe_1_t2, pe_2_t2);
     }
 }
