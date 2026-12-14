@@ -1,9 +1,8 @@
 use burn::data::dataset::Dataset;
 
-mod adaln;
-mod batcher;
 mod data;
 mod loss;
+mod modules;
 
 fn main() {
     let dataset = data::TwoRoomDataset::load("./data/tworoom_deflate.h5", 3);
