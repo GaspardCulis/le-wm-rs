@@ -1,0 +1,57 @@
+use burn::{
+    Tensor,
+    config::Config,
+    module::Module,
+    nn::{Linear, LinearConfig, activation::SiLU},
+    tensor::Device,
+};
+
+#[derive(Config, Debug)]
+pub struct ActionEncoderConfig {
+    pub action_size: usize,
+    /// When multiplied by `action_embedding_size`, gives the size of the hidden layers.
+    #[config(default = 4)]
+    pub mlp_scale: usize,
+    #[config(default = 10)]
+    pub action_embedding_size: usize,
+    #[config(default = 5)]
+    pub frameskip: usize,
+}
+
+/// Variation of the official implementation `Embedder`, with the input Conv1D and first Linear layer merged into one linear layer, which is functionally equivalent as long as `smoothed_dim >= input_dim`.
+#[derive(Module, Debug)]
+pub struct ActionEncoder {
+    /// Replaced the Conv1D from the official implementation for a Linear layer, which is equivalent.
+    linear_in: Linear,
+    linear_out: Linear,
+    silu: SiLU,
+}
+
+impl ActionEncoderConfig {
+    pub fn init(&self, device: &Device) -> ActionEncoder {
+        let hidden_size = self.action_embedding_size * self.mlp_scale;
+
+        ActionEncoder {
+            linear_in: LinearConfig::new(self.action_size * self.frameskip, hidden_size)
+                .init(device),
+            linear_out: LinearConfig::new(hidden_size, self.action_embedding_size).init(device),
+            silu: SiLU::new(),
+        }
+    }
+}
+
+impl ActionEncoder {
+    /// # Arguments
+    ///
+    /// - actions: Action batch where for each timestep, all `frameskip` consecutive actions taken since the last training frame are included sequentially.
+    ///
+    /// # Shapes
+    ///
+    /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    pub fn forward(&self, actions: Tensor<3>) -> Tensor<3> {
+        let x = self.linear_in.forward(actions);
+        let x = self.silu.forward(x);
+
+        self.linear_out.forward(x)
+    }
+}
