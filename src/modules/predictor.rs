@@ -33,12 +33,14 @@ pub struct ARPredictor {
     norm_out: LayerNorm,
     // Save these here to not have to recompute from param dims.
     embedding_size: usize,
+    action_embedding_size: usize,
     num_timesteps: usize,
 }
 
 impl ARPredictorConfig {
     pub fn init(&self, device: &Device) -> ARPredictor {
         let embedding_size = self.blocks_config.embedding_size;
+        let action_embedding_size = self.blocks_config.action_embedding_size;
 
         ARPredictor {
             blocks: (0..self.num_blocks)
@@ -53,6 +55,7 @@ impl ARPredictorConfig {
             norm_out: LayerNormConfig::new(embedding_size).init(device),
 
             embedding_size,
+            action_embedding_size,
             num_timesteps: self.num_timesteps,
         }
     }
@@ -67,9 +70,14 @@ impl ARPredictor {
     ///
     /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`
     pub fn forward(&self, emb: Tensor<3>, cond: Tensor<3>) -> Tensor<3> {
-        let [_, num_timesteps, embedding_size] = emb.dims();
+        let [batch_size, num_timesteps, embedding_size] = emb.dims();
         assert_eq!(embedding_size, self.embedding_size);
         assert!(num_timesteps <= self.num_timesteps);
+
+        let [batch_size_cond, num_timesteps_cond, action_embedding_size] = cond.dims();
+        assert_eq!(action_embedding_size, self.action_embedding_size);
+        assert_eq!(batch_size_cond, batch_size);
+        assert_eq!(num_timesteps_cond, num_timesteps);
 
         let emb = emb + self.emb_pos.val().slice_dim(1, 0..num_timesteps);
 
