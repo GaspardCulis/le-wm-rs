@@ -84,8 +84,7 @@ impl ConditionalBlock {
     ///
     /// - emb : `[batch_size, num_timesteps, embedding_size]`
     fn forward_attention(&self, emb: Tensor<3>) -> Tensor<3> {
-        let batch_size = emb.dims()[0];
-        let seq_length = emb.dims()[1];
+        let [batch_size, seq_length, _] = emb.dims();
         let mask_attn = generate_autoregressive_mask(batch_size, seq_length, &emb.device());
 
         let x = MhaInput::self_attn(emb).mask_attn(mask_attn);
