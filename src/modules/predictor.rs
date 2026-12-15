@@ -90,3 +90,71 @@ impl ARPredictor {
         self.norm_out.forward(emb)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use burn::{
+        Tensor,
+        tensor::{Distribution, assert_shape},
+    };
+
+    use crate::modules::ConditionalBlockConfig;
+
+    use super::ARPredictorConfig;
+
+    #[test]
+    fn init_is_pos_emb_layernorm() {
+        let device = Default::default();
+
+        let predictor = ARPredictorConfig::new(ConditionalBlockConfig::new()).init(&device);
+
+        let emb = Tensor::random(
+            [1, predictor.num_timesteps, predictor.embedding_size],
+            Distribution::Default,
+            &device,
+        );
+        let cond = Tensor::random(
+            [1, predictor.num_timesteps, predictor.action_embedding_size],
+            Distribution::Default,
+            &device,
+        );
+
+        let pos_emb_layernorm = predictor
+            .norm_out
+            .forward(predictor.emb_pos.val() + emb.clone());
+        let pred_emb = predictor.forward(emb, cond);
+
+        assert_shape!(
+            pred_emb,
+            [1, predictor.num_timesteps, predictor.embedding_size]
+        );
+
+        let pos_emb_layernorm = pos_emb_layernorm.try_into_vec_as::<f32>().unwrap();
+        let pred_emb = pred_emb.try_into_vec_as::<f32>().unwrap();
+
+        assert_eq!(pos_emb_layernorm, pred_emb);
+    }
+
+    #[test]
+    #[should_panic]
+    fn num_timesteps_limit() {
+        let device = Default::default();
+
+        let predictor = ARPredictorConfig::new(ConditionalBlockConfig::new()).init(&device);
+
+        let num_timesteps = predictor.num_timesteps + 1;
+
+        let emb = Tensor::random(
+            [1, num_timesteps, predictor.embedding_size],
+            Distribution::Default,
+            &device,
+        );
+        let cond = Tensor::random(
+            [1, num_timesteps, predictor.action_embedding_size],
+            Distribution::Default,
+            &device,
+        );
+
+        let _ = predictor.forward(emb, cond);
+    }
+}
