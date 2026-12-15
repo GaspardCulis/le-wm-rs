@@ -1,0 +1,84 @@
+use burn::{
+    Tensor,
+    config::Config,
+    module::{Module, Param},
+    nn::{Dropout, DropoutConfig, LayerNorm, LayerNormConfig},
+    tensor::{Device, Distribution},
+};
+
+use crate::modules::{ConditionalBlock, ConditionalBlockConfig};
+
+#[derive(Config, Debug)]
+pub struct ARPredictorConfig {
+    /// Context size, the maximum amount of timesteps where attention is applied
+    #[config(default = 3)]
+    pub num_timesteps: usize,
+    /// The configured `embedding_size` will be used for configuring `ARPredictor`.
+    pub blocks_config: ConditionalBlockConfig,
+    /// Number of attention+MLP blocks.
+    #[config(default = 6)]
+    pub num_blocks: usize,
+    /// Dropout applied to the input embedding.
+    #[config(default = 0.0)]
+    pub emb_dropout: f64,
+}
+
+/// Auto-Regressive predictor.
+#[derive(Module, Debug)]
+pub struct ARPredictor {
+    blocks: Vec<ConditionalBlock>,
+    /// Responsible for encoding embedding temporal order.
+    emb_pos: Param<Tensor<3>>,
+    emb_dropout: Dropout,
+    norm_out: LayerNorm,
+    // Save these here to not have to recompute from param dims.
+    embedding_size: usize,
+    num_timesteps: usize,
+}
+
+impl ARPredictorConfig {
+    pub fn init(&self, device: &Device) -> ARPredictor {
+        let embedding_size = self.blocks_config.embedding_size;
+
+        ARPredictor {
+            blocks: (0..self.num_blocks)
+                .map(|_| self.blocks_config.init(device))
+                .collect(),
+            emb_pos: Param::from_tensor(Tensor::<3>::random(
+                [1, self.num_timesteps, embedding_size],
+                Distribution::Normal(0.0, 1.0),
+                device,
+            )),
+            emb_dropout: DropoutConfig::new(self.emb_dropout).init(),
+            norm_out: LayerNormConfig::new(embedding_size).init(device),
+
+            embedding_size,
+            num_timesteps: self.num_timesteps,
+        }
+    }
+}
+
+impl ARPredictor {
+    /// # Shapes
+    ///
+    /// - emb: `[batch_size, num_timesteps, embedding_size]`
+    /// - cond: `[batch_size, num_timesteps, action_embedding_size]`
+    /// # Returns
+    ///
+    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`
+    pub fn forward(&self, emb: Tensor<3>, cond: Tensor<3>) -> Tensor<3> {
+        let [_, num_timesteps, embedding_size] = emb.dims();
+        assert_eq!(embedding_size, self.embedding_size);
+        assert!(num_timesteps <= self.num_timesteps);
+
+        let emb = emb + self.emb_pos.val().slice_dim(1, 0..num_timesteps);
+
+        let mut emb = self.emb_dropout.forward(emb);
+
+        for block in self.blocks.iter() {
+            emb = block.forward(emb, cond.clone());
+        }
+
+        self.norm_out.forward(emb)
+    }
+}
