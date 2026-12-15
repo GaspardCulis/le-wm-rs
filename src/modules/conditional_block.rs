@@ -18,18 +18,18 @@ use crate::modules::{AdaLN, AdaLNConfig};
 #[derive(Config, Debug)]
 pub struct ConditionalBlockConfig {
     #[config(default = 192)]
-    embedding_size: usize,
+    pub embedding_size: usize,
     #[config(default = 192)]
-    action_embedding_size: usize,
+    pub action_embedding_size: usize,
     /// Amount of attention heads
     #[config(default = 16)]
-    num_heads: usize,
+    pub num_heads: usize,
     /// Size of the MLP hidden layer
     #[config(default = 2048)]
-    mlp_size: usize,
+    pub mlp_size: usize,
     /// Dropout probability
     #[config(default = 0.1)]
-    dropout: f64,
+    pub dropout: f64,
 }
 
 #[derive(Module, Debug)]

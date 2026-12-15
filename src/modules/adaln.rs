@@ -8,11 +8,11 @@ use burn::{
 
 #[derive(Config, Debug)]
 pub struct AdaLNConfig {
-    embedding_size: usize,
-    action_embedding_size: usize,
+    pub embedding_size: usize,
+    pub action_embedding_size: usize,
     /// LayerNorm epsilon parameter
     #[config(default = 1e-6)]
-    epsilon: f32,
+    pub epsilon: f32,
 }
 
 /// AdaLN-Zero
