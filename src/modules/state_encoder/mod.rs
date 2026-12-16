@@ -1,5 +1,7 @@
 use burn::{Tensor, module::Module};
 
+mod resnet;
+
 pub trait StateEncoder<const D: usize>: Module {
     /// Trait to implement for the state encoder/embedder.
     /// Last layer should be a LayerNorm.
