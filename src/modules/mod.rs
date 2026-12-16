@@ -2,6 +2,7 @@ mod action_encoder;
 mod adaln;
 mod conditional_block;
 mod predictor;
+mod state_encoder;
 
 pub use action_encoder::{ActionEncoder, ActionEncoderConfig};
 pub use adaln::{AdaLN, AdaLNConfig};
