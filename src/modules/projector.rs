@@ -46,16 +46,39 @@ impl Projector {
     ///
     /// Projected embedding of shape `[batch_size, num_timesteps, embedding_size]`.
     pub fn forward(&self, emb: Tensor<3>) -> Tensor<3> {
-        let [batch_size, num_timesteps, embedding_size] = emb.dims();
-
         let x = self.linear_in.forward(emb);
 
-        let x = x.reshape([batch_size * num_timesteps, embedding_size]);
+        let [batch_size, num_timesteps, hidden_size] = x.dims();
+
+        let x = x.reshape([batch_size * num_timesteps, hidden_size]);
         let x = self.batch_norm.forward(x);
-        let x = x.reshape([batch_size, num_timesteps, embedding_size]);
+        let x = x.reshape([batch_size, num_timesteps, hidden_size]);
 
         let x = self.gelu.forward(x);
 
         self.linear_out.forward(x)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use burn::{
+        Tensor,
+        tensor::{Distribution, assert_shape},
+    };
+
+    use super::ProjectorConfig;
+
+    #[test]
+    fn forward_simple() {
+        let device = Default::default();
+
+        let cfg = ProjectorConfig::new();
+        let projector = cfg.init(&device);
+
+        let x = Tensor::random([2, 3, cfg.embedding_size], Distribution::Default, &device);
+        let y = projector.forward(x);
+
+        assert_shape!(y, [2, 3, cfg.embedding_size]);
     }
 }
