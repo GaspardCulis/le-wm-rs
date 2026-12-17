@@ -2,11 +2,11 @@ use burn::{
     Tensor,
     config::Config,
     module::{Module, Param},
-    nn::{Dropout, DropoutConfig, LayerNorm, LayerNormConfig},
+    nn::{Dropout, DropoutConfig},
     tensor::{Device, Distribution},
 };
 
-use crate::modules::{ConditionalBlock, ConditionalBlockConfig, Projector, ProjectorConfig};
+use crate::modules::{ConditionalBlock, ConditionalBlockConfig};
 
 #[derive(Config, Debug)]
 pub struct ARPredictorConfig {
@@ -21,9 +21,6 @@ pub struct ARPredictorConfig {
     /// Dropout applied to the input embedding.
     #[config(default = 0.0)]
     pub emb_dropout: f64,
-    /// Defaults to `ProjectorConfig::new()`.
-    /// Setting `ProjectorConfig.embedding_size` has no effect.
-    pub projector: Option<ProjectorConfig>,
 }
 
 /// Auto-Regressive predictor.
@@ -33,8 +30,6 @@ pub struct ARPredictor {
     /// Responsible for encoding embedding temporal order.
     emb_pos: Param<Tensor<3>>,
     emb_dropout: Dropout,
-    norm_out: LayerNorm,
-    projector: Projector,
     // Save these here to not have to recompute from param dims.
     embedding_size: usize,
     action_embedding_size: usize,
@@ -56,13 +51,6 @@ impl ARPredictorConfig {
                 device,
             )),
             emb_dropout: DropoutConfig::new(self.emb_dropout).init(),
-            norm_out: LayerNormConfig::new(embedding_size).init(device),
-            projector: self
-                .projector
-                .clone()
-                .unwrap_or(ProjectorConfig::new())
-                .with_embedding_size(embedding_size)
-                .init(device),
 
             embedding_size,
             action_embedding_size,
@@ -97,9 +85,7 @@ impl ARPredictor {
             emb = block.forward(emb, cond.clone());
         }
 
-        let emb = self.norm_out.forward(emb);
-
-        self.projector.forward(emb)
+        emb
     }
 }
 
@@ -115,7 +101,7 @@ mod tests {
     use super::ARPredictorConfig;
 
     #[test]
-    fn init_is_pos_emb_layernorm() {
+    fn init_is_emb_plus_pos_emb() {
         let device = Default::default();
 
         let predictor = ARPredictorConfig::new(ConditionalBlockConfig::new()).init(&device);
@@ -131,9 +117,7 @@ mod tests {
             &device,
         );
 
-        let pos_emb_layernorm = predictor
-            .norm_out
-            .forward(predictor.emb_pos.val() + emb.clone());
+        let emb_plus_pos_emb = predictor.emb_pos.val() + emb.clone();
         let pred_emb = predictor.forward(emb, cond);
 
         assert_shape!(
@@ -141,10 +125,10 @@ mod tests {
             [1, predictor.num_timesteps, predictor.embedding_size]
         );
 
-        let pos_emb_layernorm = pos_emb_layernorm.try_into_vec_as::<f32>().unwrap();
+        let emb_plus_pos_emb = emb_plus_pos_emb.try_into_vec_as::<f32>().unwrap();
         let pred_emb = pred_emb.try_into_vec_as::<f32>().unwrap();
 
-        assert_eq!(pos_emb_layernorm, pred_emb);
+        assert_eq!(emb_plus_pos_emb, pred_emb);
     }
 
     #[test]
