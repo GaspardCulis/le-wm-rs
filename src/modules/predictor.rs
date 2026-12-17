@@ -6,7 +6,7 @@ use burn::{
     tensor::{Device, Distribution},
 };
 
-use crate::modules::{ConditionalBlock, ConditionalBlockConfig};
+use crate::modules::{ConditionalBlock, ConditionalBlockConfig, Projector, ProjectorConfig};
 
 #[derive(Config, Debug)]
 pub struct ARPredictorConfig {
@@ -21,6 +21,9 @@ pub struct ARPredictorConfig {
     /// Dropout applied to the input embedding.
     #[config(default = 0.0)]
     pub emb_dropout: f64,
+    /// Defaults to `ProjectorConfig::new()`.
+    /// Setting `ProjectorConfig.embedding_size` has no effect.
+    pub projector: Option<ProjectorConfig>,
 }
 
 /// Auto-Regressive predictor.
@@ -31,6 +34,7 @@ pub struct ARPredictor {
     emb_pos: Param<Tensor<3>>,
     emb_dropout: Dropout,
     norm_out: LayerNorm,
+    projector: Projector,
     // Save these here to not have to recompute from param dims.
     embedding_size: usize,
     action_embedding_size: usize,
@@ -53,6 +57,12 @@ impl ARPredictorConfig {
             )),
             emb_dropout: DropoutConfig::new(self.emb_dropout).init(),
             norm_out: LayerNormConfig::new(embedding_size).init(device),
+            projector: self
+                .projector
+                .clone()
+                .unwrap_or(ProjectorConfig::new())
+                .with_embedding_size(embedding_size)
+                .init(device),
 
             embedding_size,
             action_embedding_size,
@@ -87,7 +97,9 @@ impl ARPredictor {
             emb = block.forward(emb, cond.clone());
         }
 
-        self.norm_out.forward(emb)
+        let emb = self.norm_out.forward(emb);
+
+        self.projector.forward(emb)
     }
 }
 
