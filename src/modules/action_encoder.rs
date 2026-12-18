@@ -57,7 +57,7 @@ impl ActionEncoder {
     ///
     /// # Returns
     ///
-    /// Encoded action embeddings of shape `[batch_size, action_embedding_size]`
+    /// Encoded action embeddings of shape `[batch_size, num_timesteps, action_embedding_size]`
     pub fn forward(&self, actions: Tensor<3>) -> Tensor<3> {
         debug_assert_shape!(actions, [_, _, self.action_size * self.frameskip]);
 
@@ -65,5 +65,30 @@ impl ActionEncoder {
         let x = self.silu.forward(x);
 
         self.linear_out.forward(x)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use burn::{
+        Tensor,
+        tensor::{Distribution, assert_shape},
+    };
+
+    use super::ActionEncoderConfig;
+
+    #[test]
+    fn forward_simple() {
+        let device = Default::default();
+
+        let action_encoder = ActionEncoderConfig::new(4)
+            .with_frameskip(5)
+            .with_action_embedding_size(16)
+            .init(&device);
+
+        let x = Tensor::random([1, 3, 4 * 5], Distribution::Default, &device);
+        let y = action_encoder.forward(x);
+
+        assert_shape!(y, [1, 3, 16]);
     }
 }
