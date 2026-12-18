@@ -184,7 +184,7 @@ mod tests {
     fn weight_init() {
         let device = Device::default();
 
-        let sigreg = SIGRegConfig::new(192).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_size(192).init(&device);
         let sum = sigreg.weights.sum().try_into_scalar::<f32>().unwrap();
 
         let sum = (sum * 100.0).round() / 100.0;
@@ -200,7 +200,7 @@ mod tests {
         let b = 1000;
         let m = 256;
 
-        let sigreg = SIGRegConfig::new(m).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_size(m).init(&device);
         let directions = random_directions(d, m, &device);
 
         // Cheater reuses embeddings from previous episode
@@ -233,7 +233,7 @@ mod tests {
     fn batch_size_has_no_impact() {
         let device = Device::default();
 
-        let sigreg = SIGRegConfig::new(192).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_size(192).init(&device);
 
         let small_batch =
             Tensor::<3>::random([128, 1, 192], Distribution::Normal(0.0, 1.0), &device);
