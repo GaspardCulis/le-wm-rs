@@ -102,15 +102,13 @@ mod tests {
         tensor::{Distribution, assert_shape},
     };
 
-    use crate::modules::ConditionalBlockConfig;
-
     use super::ARPredictorConfig;
 
     #[test]
     fn init_is_emb_plus_pos_emb() {
         let device = Default::default();
 
-        let predictor = ARPredictorConfig::new(ConditionalBlockConfig::new()).init(&device);
+        let predictor = ARPredictorConfig::new().init(&device);
 
         let emb = Tensor::random(
             [1, predictor.num_timesteps, predictor.embedding_size],
@@ -142,7 +140,7 @@ mod tests {
     fn num_timesteps_limit() {
         let device = Default::default();
 
-        let predictor = ARPredictorConfig::new(ConditionalBlockConfig::new()).init(&device);
+        let predictor = ARPredictorConfig::new().init(&device);
 
         let num_timesteps = predictor.num_timesteps + 1;
 
