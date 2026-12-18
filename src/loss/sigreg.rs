@@ -21,11 +21,12 @@ fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
 
 #[derive(Config, Debug)]
 pub struct SIGRegConfig {
-    embedding_size: usize,
+    #[config(default = 192)]
+    pub embedding_size: usize,
     #[config(default = 1024)]
-    num_proj: usize,
+    pub num_proj: usize,
     #[config(default = 17)]
-    num_sample_points: usize,
+    pub num_sample_points: usize,
 }
 
 /// Simplified SIGReg loss implementation

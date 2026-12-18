@@ -1,15 +1,15 @@
 mod sigreg;
 
 use burn::{Tensor, config::Config, module::Module, tensor::Device};
-use sigreg::SIGReg;
 
-use crate::loss::sigreg::SIGRegConfig;
+pub use sigreg::{SIGReg, SIGRegConfig};
 
 #[derive(Config, Debug)]
 pub struct LeWMLossConfig {
     #[config(default = 0.1)]
-    lambda: f32,
-    sigreg: SIGRegConfig,
+    pub lambda: f32,
+    /// Defaults to `SIGRegConfig::new()`.
+    pub sigreg: Option<SIGRegConfig>,
 }
 
 #[derive(Module, Debug)]
@@ -20,8 +20,10 @@ pub struct LeWMLoss {
 
 impl LeWMLossConfig {
     pub fn init(&self, device: &Device) -> LeWMLoss {
+        let sigreg = self.sigreg.clone().unwrap_or(SIGRegConfig::new());
+
         LeWMLoss {
-            sigreg: self.sigreg.init(device),
+            sigreg: sigreg.init(device),
             lambda: self.lambda,
         }
     }
