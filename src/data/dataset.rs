@@ -11,7 +11,9 @@ pub type Window<T> = Vec<T>;
 #[derive(Debug)]
 pub struct TwoRoomDataset {
     /// The amount of timesteps in the context window, add 1 for training
-    window_size: u64,
+    window_size: usize,
+    /// Amount of frames to skip
+    frameskip: usize,
     /// A precomputed vector of all valid window start indexes
     valid_window_indexes: Vec<u64>,
     file: File,
@@ -34,18 +36,24 @@ pub struct TwoRoomItem {
     pub action: [f32; 2],
 }
 
-fn compute_valid_window_indexes(handles: &Handles, window_size: u64) -> Vec<u64> {
+fn compute_valid_window_indexes(
+    handles: &Handles,
+    window_size: usize,
+    frameskip: usize,
+) -> Vec<u64> {
     let mut valid_window_indexes = Vec::new();
 
     let episode_lengths = handles.ep_len.read_i32().unwrap();
     let episode_offsets = handles.ep_offset.read_i64().unwrap();
 
+    let required_len = window_size * frameskip;
+
     for (ep_len, ep_offset) in episode_lengths.into_iter().zip(episode_offsets) {
-        let ep_len = ep_len as u64;
-        if ep_len >= window_size {
-            let valid_window_count = ep_len - window_size + 1;
-            for timestep_offset in 0..valid_window_count {
-                valid_window_indexes.push(ep_offset as u64 + timestep_offset);
+        let ep_len = ep_len as usize;
+        if ep_len >= required_len {
+            let valid_window_count = ep_len - required_len + 1;
+            for timestep_offset in (0..valid_window_count).step_by(frameskip) {
+                valid_window_indexes.push(ep_offset as u64 + timestep_offset as u64);
             }
         }
     }
@@ -54,14 +62,15 @@ fn compute_valid_window_indexes(handles: &Handles, window_size: u64) -> Vec<u64>
 }
 
 impl TwoRoomDataset {
-    pub fn load<P: AsRef<std::path::Path>>(path: P, window_size: u64) -> Self {
+    pub fn load<P: AsRef<std::path::Path>>(path: P, window_size: usize, frameskip: usize) -> Self {
         let file = File::open_streaming(path).unwrap();
         let handles = Handles::new(&file);
 
-        let valid_window_indexes = compute_valid_window_indexes(&handles, window_size);
+        let valid_window_indexes = compute_valid_window_indexes(&handles, window_size, frameskip);
 
         Self {
             window_size,
+            frameskip,
             valid_window_indexes,
             file,
             handles,
@@ -74,18 +83,20 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
         let mut items = Vec::with_capacity(self.window_size as usize);
         let window_index = self.valid_window_indexes[index];
 
+        let num_rows = self.window_size * self.frameskip;
+
         let pixels_rows = self
             .handles
             .pixels
-            .read_u8_rows(window_index, self.window_size)
+            .read_u8_rows(window_index, num_rows as u64)
             .unwrap();
         let action_rows = self
             .handles
             .action
-            .read_f32_rows(window_index, self.window_size)
+            .read_f32_rows(window_index, num_rows as u64)
             .unwrap();
 
-        for i in 0..self.window_size as usize {
+        for i in (0..num_rows).step_by(self.frameskip) {
             let action_idx = i * 2;
             let action = [action_rows[action_idx], action_rows[action_idx + 1]];
 
@@ -125,14 +136,14 @@ mod tests {
 
     #[test]
     fn len_correct() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
 
         assert_eq!(dataset.len(), 890_809);
     }
 
     #[test]
     fn episode_bounds_consistent() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
 
         let episode_lengths = dataset.handles.ep_len.read_i32().unwrap();
         let episode_offsets = dataset.handles.ep_offset.read_i64().unwrap();
@@ -150,7 +161,7 @@ mod tests {
 
     #[test]
     fn window_indexes_valid() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4);
+        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
 
         let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
 
