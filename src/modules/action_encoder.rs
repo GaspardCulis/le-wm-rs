@@ -3,7 +3,7 @@ use burn::{
     config::Config,
     module::Module,
     nn::{Linear, LinearConfig, activation::SiLU},
-    tensor::Device,
+    tensor::{Device, debug_assert_shape},
 };
 
 #[derive(Config, Debug)]
@@ -25,6 +25,9 @@ pub struct ActionEncoder {
     linear_in: Linear,
     linear_out: Linear,
     silu: SiLU,
+
+    action_size: usize,
+    frameskip: usize,
 }
 
 impl ActionEncoderConfig {
@@ -36,6 +39,9 @@ impl ActionEncoderConfig {
                 .init(device),
             linear_out: LinearConfig::new(hidden_size, self.action_embedding_size).init(device),
             silu: SiLU::new(),
+
+            action_size: self.action_size,
+            frameskip: self.frameskip,
         }
     }
 }
@@ -51,8 +57,10 @@ impl ActionEncoder {
     ///
     /// # Returns
     ///
-    /// Encoded action embeddings of shape `[bactch_size, action_embedding_size]`
+    /// Encoded action embeddings of shape `[batch_size, action_embedding_size]`
     pub fn forward(&self, actions: Tensor<3>) -> Tensor<3> {
+        debug_assert_shape!(actions, [_, _, self.action_size * self.frameskip]);
+
         let x = self.linear_in.forward(actions);
         let x = self.silu.forward(x);
 
