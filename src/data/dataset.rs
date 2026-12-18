@@ -33,7 +33,8 @@ struct Handles {
 #[derive(Debug)]
 pub struct TwoRoomItem {
     pub pixels: Vec<u8>,
-    pub action: [f32; 2],
+    /// Of length `frameskip`
+    pub actions: Vec<[f32; 2]>,
 }
 
 fn compute_valid_window_indexes(
@@ -97,13 +98,18 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             .unwrap();
 
         for i in (0..num_rows).step_by(self.frameskip) {
-            let action_idx = i * 2;
-            let action = [action_rows[action_idx], action_rows[action_idx + 1]];
+            let mut actions = Vec::with_capacity(self.frameskip);
+            for f in 0..self.frameskip {
+                let action_idx = (i + f) * 2;
+                let action = [action_rows[action_idx], action_rows[action_idx + 1]];
+
+                actions.push(action);
+            }
 
             let pixels_idx = i * IMAGE_SIZE_BYTES;
             let pixels = pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)].to_vec();
 
-            items.push(TwoRoomItem { pixels, action });
+            items.push(TwoRoomItem { pixels, actions });
         }
 
         Ok(items)

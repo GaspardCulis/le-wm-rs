@@ -1,15 +1,16 @@
-use burn::{data::dataloader::batcher::Batcher, tensor::TensorData, Tensor};
+use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
 
-use crate::data::{TwoRoomItem, Window, IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH};
+use crate::data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window};
 
 #[derive(Debug, Default)]
 pub struct TwoRoomBatcher;
 
 #[derive(Clone, Debug)]
 pub struct TwoRoomBatch {
+    /// `[batch_size, num_timesteps, img_channels, img_width, img_height]`
     pub pixels: Tensor<5>,
-    // TODO
-    // pub action: Tensor<3>,
+    /// `[batch_size, num_timesteps * frameskip, action_size]`
+    pub actions: Tensor<3>,
 }
 
 impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
@@ -44,8 +45,30 @@ impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
             })
             .collect();
 
+        let actions = items
+            .iter()
+            .map(|window_actions| {
+                let window_actions = window_actions
+                    .into_iter()
+                    .map(|item| {
+                        let timestep_actions = item
+                            .actions
+                            .iter()
+                            .map(|action| Tensor::<1>::from_floats(*action, device))
+                            .map(|action| action.reshape([1, 1, 2]))
+                            .collect();
+
+                        Tensor::cat(timestep_actions, 1)
+                    })
+                    .collect();
+
+                Tensor::cat(window_actions, 1)
+            })
+            .collect();
+
         TwoRoomBatch {
             pixels: Tensor::cat(pixels, 0),
+            actions: Tensor::cat(actions, 0),
         }
     }
 }
