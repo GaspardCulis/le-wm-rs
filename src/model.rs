@@ -2,12 +2,15 @@ use burn::{
     Tensor,
     config::Config,
     module::Module,
-    tensor::{Device, debug_assert_shape},
+    tensor::{Device, s},
 };
 
-use crate::modules::{
-    ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ConditionalBlockConfig,
-    ResnetStateEncoder, ResnetStateEncoderConfig,
+use crate::{
+    loss::{LeWMLoss, LeWMLossConfig, SIGRegConfig},
+    modules::{
+        ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ConditionalBlockConfig,
+        ResnetStateEncoder, ResnetStateEncoderConfig,
+    },
 };
 
 #[derive(Config, Debug)]
@@ -17,6 +20,8 @@ pub struct LeWorldModelConfig {
     state_encoder: Option<ResnetStateEncoderConfig>,
     action_encoder: Option<ActionEncoderConfig>,
     predictor: Option<ARPredictorConfig>,
+
+    loss: Option<LeWMLossConfig>,
 }
 
 #[derive(Module, Debug)]
@@ -24,6 +29,8 @@ pub struct LeWorldModel {
     state_encoder: ResnetStateEncoder,
     action_encoder: ActionEncoder,
     predictor: ARPredictor,
+
+    loss: LeWMLoss,
 }
 
 impl LeWorldModelConfig {
@@ -41,8 +48,11 @@ impl LeWorldModelConfig {
             .blocks_config
             .clone()
             .unwrap_or(ConditionalBlockConfig::new());
+        let loss = self.loss.clone().unwrap_or(LeWMLossConfig::new());
+        let sigreg = loss.sigreg.clone().unwrap_or(SIGRegConfig::new());
 
         assert_eq!(state_encoder.embedding_size, blocks_config.embedding_size);
+        assert_eq!(state_encoder.embedding_size, sigreg.embedding_size);
         assert_eq!(
             action_encoder.action_embedding_size,
             blocks_config.action_embedding_size
@@ -54,6 +64,7 @@ impl LeWorldModelConfig {
             state_encoder: state_encoder.init(device),
             action_encoder: action_encoder.init(device),
             predictor: predictor.init(device),
+            loss: loss.init(device),
         }
     }
 }
@@ -61,21 +72,54 @@ impl LeWorldModelConfig {
 impl LeWorldModel {
     /// # Shapes
     ///
-    /// - state: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
+    /// - pixels: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
     /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
     ///
     /// # Returns
     ///
-    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`
-    pub fn forward(&self, state: Tensor<5>, actions: Tensor<3>) -> Tensor<3> {
-        let [batch_size, num_timesteps, _, _, _] = state.dims().map(|d| d as i32);
-
+    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`.
+    pub fn forward(&self, pixels: Tensor<5>, actions: Tensor<3>) -> Tensor<3> {
+        let state_emb = self.encode(pixels);
         let action_emb = self.action_encoder.forward(actions);
 
-        let state = state.flatten(0, 1);
-        let state_emb = self.state_encoder.forward(state);
-        let state_emb = state_emb.reshape([batch_size, num_timesteps, -1]);
-
         self.predictor.forward(state_emb, action_emb)
+    }
+
+    /// # Shapes
+    ///
+    /// - pixels: `[batch_size, num_timesteps + 1, img_channels, img_width, img_height]`
+    /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    ///
+    /// # Returns
+    ///
+    /// LeWM loss of shape `[1]`.
+    pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> Tensor<1> {
+        assert_eq!(pixels.dims()[1], actions.dims()[1] + 1);
+
+        let state_emb = self.encode(pixels);
+        let action_emb = self.action_encoder.forward(actions);
+
+        let x = state_emb.clone().slice_dim(1, s![0..-1]); // [_, num_timesteps, ..]
+
+        let y = self.predictor.forward(x, action_emb);
+
+        self.loss.forward(y, state_emb)
+    }
+
+    /// # Shapes
+    ///
+    /// - pixels: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
+    ///
+    /// # Returns
+    ///
+    /// Encoded state embeddings of shape `[batch_size, num_timesteps, embedding_size]`
+    fn encode(&self, pixels: Tensor<5>) -> Tensor<3> {
+        let [batch_size, num_timesteps, _, _, _] = pixels.dims();
+
+        // State encoder does not take time into a count
+        let state = pixels.flatten(0, 1);
+        let state_emb = self.state_encoder.forward(state);
+
+        state_emb.reshape([batch_size as i32, num_timesteps as i32, -1])
     }
 }

@@ -10,7 +10,7 @@ pub type Window<T> = Vec<T>;
 
 #[derive(Debug)]
 pub struct TwoRoomDataset {
-    /// The amount of timesteps in the context window
+    /// The amount of timesteps in the context window, add 1 for training
     window_size: u64,
     /// A precomputed vector of all valid window start indexes
     valid_window_indexes: Vec<u64>,
