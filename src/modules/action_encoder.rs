@@ -48,6 +48,10 @@ impl ActionEncoder {
     /// # Shapes
     ///
     /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    ///
+    /// # Returns
+    ///
+    /// Encoded action embeddings of shape `[bactch_size, action_embedding_size]`
     pub fn forward(&self, actions: Tensor<3>) -> Tensor<3> {
         let x = self.linear_in.forward(actions);
         let x = self.silu.forward(x);
