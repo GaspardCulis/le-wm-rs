@@ -4,7 +4,10 @@ mod resnet;
 
 pub use resnet::{ResnetStateEncoder, ResnetStateEncoderConfig};
 
-pub trait StateEncoder: Module {
+/// # Generics
+///
+/// - D: State dimentionality + 1 (batch)
+pub trait StateEncoder<const D: usize>: Module {
     /// # Shapes
     ///
     /// - state: `[batch_size, ..]`
@@ -12,5 +15,5 @@ pub trait StateEncoder: Module {
     /// # Returns
     ///
     /// Encoded state of shape `[batch_size, embedding_size]`.
-    fn forward<const D: usize>(&self, state: Tensor<D>) -> Tensor<2>;
+    fn forward(&self, state: Tensor<D>) -> Tensor<2>;
 }

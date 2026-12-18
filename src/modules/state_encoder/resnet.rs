@@ -21,7 +21,7 @@ impl ResnetStateEncoderConfig {
     }
 }
 
-impl super::StateEncoder for ResnetStateEncoder {
+impl super::StateEncoder<4> for ResnetStateEncoder {
     /// # Shapes
     ///
     /// - state: `[batch_size, img_channels, img_width, img_height]`
@@ -29,15 +29,7 @@ impl super::StateEncoder for ResnetStateEncoder {
     /// # Returns
     ///
     /// Embedding batch of shape `[batch_size, embedding_size]`.
-    fn forward<const D: usize>(&self, state: Tensor<D>) -> Tensor<2> {
-        let [batch_size, img_channels, img_width, img_height] = state
-            .dims()
-            .as_ref()
-            .try_into()
-            .expect("Invalid input dimensions");
-
-        let state = state.reshape([batch_size, img_channels, img_width, img_height]);
-
+    fn forward(&self, state: Tensor<4>) -> Tensor<2> {
         self.resnet.forward(state)
     }
 }
