@@ -4,7 +4,7 @@ use resnet_burn::ResNet;
 #[derive(Config, Debug)]
 pub struct ResnetStateEncoderConfig {
     #[config(default = 192)]
-    embedding_size: usize,
+    pub embedding_size: usize,
 }
 
 /// ResNet18 `StateEncoder` wrapper.
