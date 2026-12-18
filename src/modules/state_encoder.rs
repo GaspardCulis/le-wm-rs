@@ -21,7 +21,7 @@ impl ResnetStateEncoderConfig {
     }
 }
 
-impl super::StateEncoder<4> for ResnetStateEncoder {
+impl ResnetStateEncoder {
     /// # Shapes
     ///
     /// - state: `[batch_size, img_channels, img_width, img_height]`
@@ -29,7 +29,7 @@ impl super::StateEncoder<4> for ResnetStateEncoder {
     /// # Returns
     ///
     /// Embedding batch of shape `[batch_size, embedding_size]`.
-    fn forward(&self, state: Tensor<4>) -> Tensor<2> {
+    pub fn forward(&self, state: Tensor<4>) -> Tensor<2> {
         self.resnet.forward(state)
     }
 }
@@ -40,8 +40,6 @@ mod tests {
         Tensor,
         tensor::{Distribution, assert_shape},
     };
-
-    use crate::modules::state_encoder::StateEncoder as _;
 
     use super::ResnetStateEncoderConfig;
 
