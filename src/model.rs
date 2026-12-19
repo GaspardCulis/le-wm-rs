@@ -15,6 +15,7 @@ use crate::{
 
 #[derive(Config, Debug)]
 pub struct LeWorldModelConfig {
+    /// Has no effect if `action_encoder` is set.
     action_size: usize,
 
     state_encoder: Option<ResnetStateEncoderConfig>,
