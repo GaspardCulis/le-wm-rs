@@ -27,6 +27,18 @@ impl LeWMLossConfig {
             lambda: self.lambda,
         }
     }
+
+    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+        let sigreg = self
+            .sigreg
+            .unwrap_or(SIGRegConfig::new())
+            .with_embedding_size(embedding_size);
+
+        Self {
+            sigreg: Some(sigreg),
+            ..self
+        }
+    }
 }
 
 impl LeWMLoss {

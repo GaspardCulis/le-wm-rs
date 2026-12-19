@@ -67,6 +67,28 @@ impl LeWorldModelConfig {
             loss: loss.init(device),
         }
     }
+
+    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+        let state_encoder = self
+            .state_encoder
+            .unwrap_or(ResnetStateEncoderConfig::new())
+            .with_embedding_size(embedding_size);
+        let predictor = self
+            .predictor
+            .unwrap_or(ARPredictorConfig::new())
+            .with_embedding_size(embedding_size);
+        let loss = self
+            .loss
+            .unwrap_or(LeWMLossConfig::new())
+            .with_embedding_size(embedding_size);
+
+        Self {
+            state_encoder: Some(state_encoder),
+            predictor: Some(predictor),
+            loss: Some(loss),
+            ..self
+        }
+    }
 }
 
 impl LeWorldModel {

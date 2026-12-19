@@ -63,6 +63,18 @@ impl ARPredictorConfig {
             num_timesteps: self.num_timesteps,
         }
     }
+
+    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+        let blocks_config = self
+            .blocks_config
+            .unwrap_or(ConditionalBlockConfig::new())
+            .with_embedding_size(embedding_size);
+
+        Self {
+            blocks_config: Some(blocks_config),
+            ..self
+        }
+    }
 }
 
 impl ARPredictor {
