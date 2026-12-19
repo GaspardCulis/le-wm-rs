@@ -90,6 +90,18 @@ impl LeWorldModelConfig {
             ..self
         }
     }
+
+    pub fn with_frameskip(self, frameskip: usize) -> Self {
+        let action_encoder = self
+            .action_encoder
+            .unwrap_or(ActionEncoderConfig::new(self.action_size))
+            .with_frameskip(frameskip);
+
+        Self {
+            action_encoder: Some(action_encoder),
+            ..self
+        }
+    }
 }
 
 impl LeWorldModel {
