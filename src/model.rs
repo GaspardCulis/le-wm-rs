@@ -69,6 +69,18 @@ impl LeWorldModelConfig {
         }
     }
 
+    pub fn with_context_size(self, context_size: usize) -> Self {
+        let predictor = self
+            .predictor
+            .unwrap_or(ARPredictorConfig::new())
+            .with_context_size(context_size);
+
+        Self {
+            predictor: Some(predictor),
+            ..self
+        }
+    }
+
     pub fn with_embedding_size(self, embedding_size: usize) -> Self {
         let state_encoder = self
             .state_encoder
