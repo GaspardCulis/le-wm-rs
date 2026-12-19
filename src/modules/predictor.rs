@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "assertion failed: num_timesteps <= self.num_timesteps")]
+    #[should_panic(expected = "assertion failed: num_timesteps <= self.context_size")]
     fn num_timesteps_limit() {
         let device = Default::default();
 
