@@ -23,8 +23,10 @@ fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
 pub struct SIGRegConfig {
     #[config(default = 192)]
     pub embedding_size: usize,
+    /// Number of random directions to project embeddings on.
     #[config(default = 1024)]
     pub num_proj: usize,
+    /// Number of integration points.
     #[config(default = 17)]
     pub num_sample_points: usize,
 }
