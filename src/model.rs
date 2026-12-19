@@ -1,8 +1,8 @@
 use burn::{
-    Tensor,
     config::Config,
     module::Module,
-    tensor::{Device, s},
+    tensor::{s, Device},
+    Tensor,
 };
 
 use crate::{
@@ -168,5 +168,33 @@ impl LeWorldModel {
         let state_emb = self.state_encoder.forward(state);
 
         state_emb.reshape([batch_size as i32, num_timesteps as i32, -1])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use burn::{
+        tensor::{assert_shape, Distribution},
+        Tensor,
+    };
+
+    use super::LeWorldModelConfig;
+
+    #[test]
+    fn forward_random() {
+        let device = Default::default();
+
+        let wm = LeWorldModelConfig::new(4)
+            .with_frameskip(5)
+            .with_context_size(2)
+            .with_embedding_size(192)
+            .init(&device);
+
+        let pixels = Tensor::<5>::random([1, 2, 3, 16, 16], Distribution::Default, &device);
+        let actions = Tensor::<3>::random([1, 2, 4 * 5], Distribution::Default, &device);
+
+        let pred = wm.forward(pixels, actions);
+
+        assert_shape!(pred, [1, 2, 192]);
     }
 }
