@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-burn = { version = "0.22", features = ["wgpu", "dataset"] }
+burn = { version = "0.22", features = ["wgpu", "train"] }
 hdf5-pure = "0.48"
 
 resnet-burn = { git = "https://github.com/tracel-ai/models", package = "resnet-burn", default-features = false }
