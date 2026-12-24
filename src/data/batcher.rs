@@ -2,7 +2,7 @@ use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
 
 use crate::data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window};
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct TwoRoomBatcher;
 
 #[derive(Clone, Debug)]
