@@ -136,17 +136,22 @@ impl LeWorldModel {
 
     /// # Shapes
     ///
-    /// - pixels: `[batch_size, num_timesteps + 1, img_channels, img_width, img_height]`
+    /// - pixels: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
     /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    ///
+    /// Where `num_timesteps = context_size + 1`.
     pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> LeWMLossOutput {
-        assert_eq!(pixels.dims()[1], actions.dims()[1] + 1);
+        assert_eq!(pixels.dims()[1], actions.dims()[1]);
 
-        let state_emb = self.encode(pixels); // [batch_size, num_timesteps + 1, ..]
-        let action_emb = self.action_encoder.forward(actions); // [batch_size, num_timesteps, action_embedding_size]
+        // Discard last action that is paired with the state we want to predict.
+        let actions = actions.slice_dim(1, s![0..-1]); // [batch_size, context_size, action_size]
 
-        let input_state = state_emb.clone().slice_dim(1, s![0..-1]); // [_, num_timesteps, ..]
+        let state_emb = self.encode(pixels); // [batch_size, num_timesteps, embedding_size]
 
-        let predicted_state = self.predictor.forward(input_state, action_emb);
+        let input_emb = state_emb.clone().slice_dim(1, s![0..-1]); // [batch_size, context_size, embedding_size]
+        let action_emb = self.action_encoder.forward(actions); // [batch_size, context_size, action_embedding_size]
+
+        let predicted_state = self.predictor.forward(input_emb, action_emb);
 
         self.loss.forward(predicted_state, state_emb)
     }
