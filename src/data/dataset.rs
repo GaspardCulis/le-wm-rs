@@ -30,7 +30,7 @@ struct Handles {
 }
 
 /// Start with the essentials
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TwoRoomItem {
     pub pixels: Vec<u8>,
     /// Of length `frameskip`
