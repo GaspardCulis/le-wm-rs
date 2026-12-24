@@ -95,7 +95,7 @@ impl Default for PredictionLossMetric {
 }
 
 impl Metric for PredictionLossMetric {
-    type Input = SIGRegLossInput;
+    type Input = PredictionLossMetric;
 
     fn name(&self) -> MetricName {
         self.name.clone()
