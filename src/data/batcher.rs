@@ -9,7 +9,7 @@ pub struct TwoRoomBatcher;
 pub struct TwoRoomBatch {
     /// `[batch_size, num_timesteps, img_channels, img_width, img_height]`
     pub pixels: Tensor<5>,
-    /// `[batch_size, num_timesteps * frameskip, action_size]`
+    /// `[batch_size, num_timesteps, action_size * frameskip]`
     pub actions: Tensor<3>,
 }
 
@@ -58,7 +58,7 @@ impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
                             .map(|action| action.reshape([1, 1, 2]))
                             .collect();
 
-                        Tensor::cat(timestep_actions, 1)
+                        Tensor::cat(timestep_actions, 2)
                     })
                     .collect();
 
