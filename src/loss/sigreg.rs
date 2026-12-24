@@ -75,6 +75,10 @@ impl SIGReg {
     /// # Shapes
     ///
     /// - emb: `[batch_size, num_timesteps, embedding_size]`
+    ///
+    /// # Returns
+    ///
+    /// SIGReg loss of shape `[1]`.
     pub fn forward(&self, emb: Tensor<3>) -> Tensor<1> {
         debug_assert_shape!(emb, [_, _, self.embedding_size]);
 
