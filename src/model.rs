@@ -1,12 +1,14 @@
 use burn::{
+    Tensor,
     config::Config,
     module::Module,
-    tensor::{s, Device},
-    Tensor,
+    tensor::{Device, s},
+    train::{TrainOutput, TrainStep},
 };
 
 use crate::{
-    loss::{LeWMLoss, LeWMLossConfig, SIGRegConfig},
+    data::TwoRoomBatch,
+    loss::{LeWMLoss, LeWMLossConfig, LeWMLossOutput, SIGRegConfig},
     modules::{
         ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ConditionalBlockConfig,
         ResnetStateEncoder, ResnetStateEncoderConfig,
@@ -136,21 +138,17 @@ impl LeWorldModel {
     ///
     /// - pixels: `[batch_size, num_timesteps + 1, img_channels, img_width, img_height]`
     /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
-    ///
-    /// # Returns
-    ///
-    /// LeWM loss of shape `[1]`.
-    pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> Tensor<1> {
+    pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> LeWMLossOutput {
         assert_eq!(pixels.dims()[1], actions.dims()[1] + 1);
 
-        let state_emb = self.encode(pixels);
-        let action_emb = self.action_encoder.forward(actions);
+        let state_emb = self.encode(pixels); // [batch_size, num_timesteps + 1, ..]
+        let action_emb = self.action_encoder.forward(actions); // [batch_size, num_timesteps, action_embedding_size]
 
-        let x = state_emb.clone().slice_dim(1, s![0..-1]); // [_, num_timesteps, ..]
+        let input_state = state_emb.clone().slice_dim(1, s![0..-1]); // [_, num_timesteps, ..]
 
-        let y = self.predictor.forward(x, action_emb);
+        let predicted_state = self.predictor.forward(input_state, action_emb);
 
-        self.loss.forward(y, state_emb)
+        self.loss.forward(predicted_state, state_emb)
     }
 
     /// # Shapes
@@ -171,11 +169,25 @@ impl LeWorldModel {
     }
 }
 
+impl TrainStep for LeWorldModel {
+    type Input = TwoRoomBatch;
+    type Output = LeWMLossOutput;
+
+    fn step(&self, item: Self::Input) -> TrainOutput<Self::Output> {
+        let pixels = item.pixels;
+        let actions = item.actions;
+
+        let item = self.forward_train(pixels, actions);
+
+        TrainOutput::new(self, item.loss.backward(), item)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use burn::{
-        tensor::{assert_shape, Distribution},
         Tensor,
+        tensor::{Distribution, assert_shape},
     };
 
     use super::LeWorldModelConfig;

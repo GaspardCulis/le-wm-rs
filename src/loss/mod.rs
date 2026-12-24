@@ -18,6 +18,16 @@ pub struct LeWMLoss {
     lambda: f32,
 }
 
+#[derive(Module, Debug)]
+pub struct LeWMLossOutput {
+    /// Combined `MSE + λ*SIGReg` loss of shape `[1]`.
+    pub loss: Tensor<1>,
+    /// SIGReg loss of shape `[1]`.
+    pub sigreg_loss: Tensor<1>,
+    /// Next embedding prediciton MSE loss of shape `[1]`.
+    pub prediction_loss: Tensor<1>,
+}
+
 impl LeWMLossConfig {
     pub fn init(&self, device: &Device) -> LeWMLoss {
         let sigreg = self.sigreg.clone().unwrap_or(SIGRegConfig::new());
@@ -48,15 +58,17 @@ impl LeWMLoss {
     ///
     /// - predictor_emb: `[batch_size, num_timesteps, embedding_size]`
     /// - encoder_emb: `[batch_size, num_timesteps + 1, embedding_size]`
-    ///
-    /// # Returns
-    ///
-    /// LeWorldModel loss of shape `[1]`.
-    pub fn forward(&self, predictor_emb: Tensor<3>, encoder_emb: Tensor<3>) -> Tensor<1> {
+    pub fn forward(&self, predictor_emb: Tensor<3>, encoder_emb: Tensor<3>) -> LeWMLossOutput {
         let target_emb = encoder_emb.clone().slice_dim(1, 1..); // [batch_size, num_timesteps, embedding_size]
         let mse = (predictor_emb - target_emb).square().mean();
         let sigreg = self.sigreg.forward(encoder_emb);
 
-        mse + self.lambda * sigreg
+        let loss = mse.clone() + self.lambda * sigreg.clone();
+
+        LeWMLossOutput {
+            loss,
+            sigreg_loss: sigreg,
+            prediction_loss: mse,
+        }
     }
 }
