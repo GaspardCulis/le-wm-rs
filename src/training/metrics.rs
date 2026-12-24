@@ -4,7 +4,7 @@ use burn::{
     Tensor,
     tensor::TensorReadError,
     train::metric::{
-        Metric, MetricMetadata, MetricName, SerializedEntry,
+        Metric, MetricMetadata, MetricName, Numeric, NumericEntry, SerializedEntry,
         state::{FormatOptions, NumericMetricState},
     },
 };
@@ -60,6 +60,20 @@ impl Metric for SIGRegLossMetric {
     }
 }
 
+impl Numeric for SIGRegLossMetric {
+    fn value(&self) -> Option<NumericEntry> {
+        Some(self.state.current_value())
+    }
+
+    fn running_value(&self) -> Option<NumericEntry> {
+        Some(self.state.running_value())
+    }
+
+    fn final_value(&self) -> NumericEntry {
+        self.state.final_value()
+    }
+}
+
 #[derive(Clone)]
 pub struct PredictionLossMetric {
     name: Arc<String>,
@@ -108,5 +122,19 @@ impl Metric for PredictionLossMetric {
 
     fn clear(&mut self) {
         self.state.reset();
+    }
+}
+
+impl Numeric for PredictionLossMetric {
+    fn value(&self) -> Option<NumericEntry> {
+        Some(self.state.current_value())
+    }
+
+    fn running_value(&self) -> Option<NumericEntry> {
+        Some(self.state.running_value())
+    }
+
+    fn final_value(&self) -> NumericEntry {
+        self.state.final_value()
     }
 }
