@@ -43,7 +43,7 @@ impl Metric for SIGRegLossMetric {
     ) -> Result<SerializedEntry, TensorReadError> {
         let loss = item.tensor.clone().try_into_scalar::<f64>()?;
 
-        self.state.update(loss, 0);
+        self.state.update(loss, 1);
         Ok(self
             .state
             .compute_update(FormatOptions::new(self.name()).precision(3)))
@@ -94,7 +94,7 @@ impl Metric for PredictionLossMetric {
     ) -> Result<SerializedEntry, TensorReadError> {
         let loss = item.tensor.clone().try_into_scalar::<f64>()?;
 
-        self.state.update(loss, 0);
+        self.state.update(loss, 1);
         Ok(self
             .state
             .compute_update(FormatOptions::new(self.name()).precision(3)))
