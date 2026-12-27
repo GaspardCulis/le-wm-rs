@@ -193,18 +193,19 @@ mod tests {
 
     use super::LeWMDataset;
 
-    const DATASET_PATH: &str = "./data/pusht_expert_train.h5";
+    const DATASET_REPO: &str = "zozo-dejante/le-wm";
+    const DATASET_FILE: &str = "pusht_expert_train.h5";
 
     #[test]
     fn len_correct() {
-        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load_hf(DATASET_REPO, DATASET_FILE, 4, 1).unwrap();
 
-        assert_eq!(dataset.len(), 890_809);
+        assert_eq!(dataset.len(), 1_194_717);
     }
 
     #[test]
     fn episode_bounds_consistent() {
-        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load_hf(DATASET_REPO, DATASET_FILE, 4, 1).unwrap();
 
         let episode_lengths = dataset.handles.ep_len.read_i32().unwrap();
         let episode_offsets = dataset.handles.ep_offset.read_i64().unwrap();
@@ -222,7 +223,7 @@ mod tests {
 
     #[test]
     fn window_indexes_valid() {
-        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load_hf(DATASET_REPO, DATASET_FILE, 4, 1).unwrap();
 
         let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
 
