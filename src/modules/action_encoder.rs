@@ -8,12 +8,12 @@ use burn::{
 
 #[derive(Config, Debug)]
 pub struct ActionEncoderConfig {
-    pub action_size: usize,
-    /// When multiplied by `action_embedding_size`, gives the size of the hidden layers.
+    pub action_dim: usize,
+    /// When multiplied by `action_embedding_dim`, gives the size of the hidden layers.
     #[config(default = 4)]
     pub mlp_scale: usize,
     #[config(default = 16)]
-    pub action_embedding_size: usize,
+    pub action_embedding_dim: usize,
     #[config(default = 5)]
     pub frameskip: usize,
 }
@@ -26,21 +26,20 @@ pub struct ActionEncoder {
     linear_out: Linear,
     silu: SiLU,
 
-    action_size: usize,
+    action_dim: usize,
     frameskip: usize,
 }
 
 impl ActionEncoderConfig {
     pub fn init(&self, device: &Device) -> ActionEncoder {
-        let hidden_size = self.action_embedding_size * self.mlp_scale;
+        let hidden_dim = self.action_embedding_dim * self.mlp_scale;
 
         ActionEncoder {
-            linear_in: LinearConfig::new(self.action_size * self.frameskip, hidden_size)
-                .init(device),
-            linear_out: LinearConfig::new(hidden_size, self.action_embedding_size).init(device),
+            linear_in: LinearConfig::new(self.action_dim * self.frameskip, hidden_dim).init(device),
+            linear_out: LinearConfig::new(hidden_dim, self.action_embedding_dim).init(device),
             silu: SiLU::new(),
 
-            action_size: self.action_size,
+            action_dim: self.action_dim,
             frameskip: self.frameskip,
         }
     }
@@ -53,13 +52,13 @@ impl ActionEncoder {
     ///
     /// # Shapes
     ///
-    /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    /// - actions: `[batch_size, num_timesteps, action_dim * frameskip]`
     ///
     /// # Returns
     ///
-    /// Encoded action embeddings of shape `[batch_size, num_timesteps, action_embedding_size]`
+    /// Encoded action embeddings of shape `[batch_size, num_timesteps, action_embedding_dim]`
     pub fn forward(&self, actions: Tensor<3>) -> Tensor<3> {
-        debug_assert_shape!(actions, [_, _, self.action_size * self.frameskip]);
+        debug_assert_shape!(actions, [_, _, self.action_dim * self.frameskip]);
 
         let x = self.linear_in.forward(actions);
         let x = self.silu.forward(x);
@@ -83,7 +82,7 @@ mod tests {
 
         let action_encoder = ActionEncoderConfig::new(4)
             .with_frameskip(5)
-            .with_action_embedding_size(16)
+            .with_action_embedding_dim(16)
             .init(&device);
 
         let x = Tensor::random([1, 3, 4 * 5], Distribution::Default, &device);

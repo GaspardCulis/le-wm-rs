@@ -8,8 +8,8 @@ use burn::{
 
 #[derive(Config, Debug)]
 pub struct AdaLNConfig {
-    pub embedding_size: usize,
-    pub action_embedding_size: usize,
+    pub embedding_dim: usize,
+    pub action_embedding_dim: usize,
     /// LayerNorm epsilon parameter
     #[config(default = 1e-6)]
     pub epsilon: f32,
@@ -20,18 +20,18 @@ pub struct AdaLNConfig {
 pub struct AdaLN {
     linear: Linear,
     silu: SiLU,
-    embedding_size: usize,
+    embedding_dim: usize,
     epsilon: f32,
 }
 
 impl AdaLNConfig {
     pub fn init(&self, device: &Device) -> AdaLN {
         AdaLN {
-            linear: LinearConfig::new(self.action_embedding_size, self.embedding_size * 3)
+            linear: LinearConfig::new(self.action_embedding_dim, self.embedding_dim * 3)
                 .with_initializer(Initializer::Zeros) // As specified by the paper, consider actions noisy at the start of training
                 .init(device),
             silu: SiLU::new(),
-            embedding_size: self.embedding_size,
+            embedding_dim: self.embedding_dim,
             epsilon: self.epsilon,
         }
     }
@@ -44,16 +44,16 @@ impl AdaLN {
     ///
     /// - x: Encoder state embedding.
     /// - cond: Encoded actions embedding.
-    /// - f: The fonction to apply AdaLN-Zero to, with input  and output shape `[batch_size, num_timesteps, embedding_size]`.
+    /// - f: The fonction to apply AdaLN-Zero to, with input  and output shape `[batch_size, num_timesteps, embedding_dim]`.
     ///
     /// # Shapes
     ///
-    /// - x: `[batch_size, num_timesteps, embedding_size]`
-    /// - cond: `[batch_size, num_timesteps, action_embedding_size]`
+    /// - x: `[batch_size, num_timesteps, embedding_dim]`
+    /// - cond: `[batch_size, num_timesteps, action_embedding_dim]`
     ///
     /// # Returns
     ///
-    /// Tensor of shape `[batch_size, num_timesteps, embedding_size]`
+    /// Tensor of shape `[batch_size, num_timesteps, embedding_dim]`
     pub fn forward_apply(
         &self,
         x: Tensor<3>,

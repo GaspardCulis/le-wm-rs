@@ -4,7 +4,7 @@ use resnet_burn::ResNet;
 #[derive(Config, Debug)]
 pub struct ResnetStateEncoderConfig {
     #[config(default = 192)]
-    pub embedding_size: usize,
+    pub embedding_dim: usize,
 }
 
 /// ResNet18 `StateEncoder` wrapper.
@@ -16,7 +16,7 @@ pub struct ResnetStateEncoder {
 impl ResnetStateEncoderConfig {
     pub fn init(&self, device: &Device) -> ResnetStateEncoder {
         ResnetStateEncoder {
-            resnet: ResNet::resnet18(self.embedding_size, device),
+            resnet: ResNet::resnet18(self.embedding_dim, device),
         }
     }
 }
@@ -28,7 +28,7 @@ impl ResnetStateEncoder {
     ///
     /// # Returns
     ///
-    /// Embedding batch of shape `[batch_size, embedding_size]`.
+    /// Embedding batch of shape `[batch_size, embedding_dim]`.
     pub fn forward(&self, state: Tensor<4>) -> Tensor<2> {
         self.resnet.forward(state)
     }
@@ -48,7 +48,7 @@ mod tests {
         let device = Default::default();
 
         let encoder = ResnetStateEncoderConfig::new()
-            .with_embedding_size(192)
+            .with_embedding_dim(192)
             .init(&device);
 
         let x = Tensor::<4>::random([2, 3, 64, 64], Distribution::Default, &device);

@@ -16,11 +16,11 @@ use crate::{
 #[derive(Config, Debug)]
 pub struct LeWorldModelConfig {
     /// Has no effect if `action_encoder` is set.
-    action_size: usize,
+    action_dim: usize,
 
     #[config(default = "ResnetStateEncoderConfig::new()")]
     state_encoder: ResnetStateEncoderConfig,
-    #[config(default = "ActionEncoderConfig::new(action_size)")]
+    #[config(default = "ActionEncoderConfig::new(action_dim)")]
     action_encoder: ActionEncoderConfig,
     #[config(default = "ARPredictorConfig::new()")]
     predictor: ARPredictorConfig,
@@ -43,13 +43,13 @@ pub struct LeWorldModel {
 pub struct LeWorldModelInput {
     /// `[batch_size, num_timesteps, img_channels, img_width, img_height]`
     pub pixels: Tensor<5>,
-    /// `[batch_size, num_timesteps, action_size * frameskip]`
+    /// `[batch_size, num_timesteps, action_dim * frameskip]`
     pub actions: Tensor<3>,
 }
 
 #[derive(Debug, Clone)]
 pub struct LeWorldModelOutput {
-    /// Next embedding predictions of shape `[batch_size, num_timesteps, embedding_size]`.
+    /// Next embedding predictions of shape `[batch_size, num_timesteps, embedding_dim]`.
     pub output: Tensor<3>,
     pub losses: LeWMLossOutput,
 }
@@ -57,16 +57,16 @@ pub struct LeWorldModelOutput {
 impl LeWorldModelConfig {
     pub fn init(&self, device: &Device) -> LeWorldModel {
         assert_eq!(
-            self.state_encoder.embedding_size,
-            self.loss.sigreg.embedding_size
+            self.state_encoder.embedding_dim,
+            self.loss.sigreg.embedding_dim
         );
         assert_eq!(
-            self.state_encoder.embedding_size,
-            self.predictor.blocks_config.embedding_size
+            self.state_encoder.embedding_dim,
+            self.predictor.blocks_config.embedding_dim
         );
         assert_eq!(
-            self.action_encoder.action_embedding_size,
-            self.predictor.blocks_config.action_embedding_size
+            self.action_encoder.action_embedding_dim,
+            self.predictor.blocks_config.action_embedding_dim
         );
 
         LeWorldModel {
@@ -84,11 +84,11 @@ impl LeWorldModelConfig {
         }
     }
 
-    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+    pub fn with_embedding_dim(self, embedding_dim: usize) -> Self {
         Self {
-            state_encoder: self.state_encoder.with_embedding_size(embedding_size),
-            predictor: self.predictor.with_embedding_size(embedding_size),
-            loss: self.loss.with_embedding_size(embedding_size),
+            state_encoder: self.state_encoder.with_embedding_dim(embedding_dim),
+            predictor: self.predictor.with_embedding_dim(embedding_dim),
+            loss: self.loss.with_embedding_dim(embedding_dim),
             ..self
         }
     }
@@ -105,11 +105,11 @@ impl LeWorldModel {
     /// # Shapes
     ///
     /// - pixels: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
-    /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    /// - actions: `[batch_size, num_timesteps, action_dim * frameskip]`
     ///
     /// # Returns
     ///
-    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`.
+    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_dim]`.
     pub fn forward(&self, pixels: Tensor<5>, actions: Tensor<3>) -> Tensor<3> {
         let state_emb = self.encode(pixels);
         let action_emb = self.action_encoder.forward(actions);
@@ -120,19 +120,19 @@ impl LeWorldModel {
     /// # Shapes
     ///
     /// - pixels: `[batch_size, num_timesteps, img_channels, img_width, img_height]`
-    /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
+    /// - actions: `[batch_size, num_timesteps, action_dim * frameskip]`
     ///
     /// Where `num_timesteps = context_size + 1`.
     pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> LeWorldModelOutput {
         assert_eq!(pixels.dims()[1], actions.dims()[1]);
 
         // Discard last action that is paired with the state we want to predict.
-        let actions = actions.slice_dim(1, s![0..-1]); // [batch_size, context_size, action_size]
+        let actions = actions.slice_dim(1, s![0..-1]); // [batch_size, context_size, action_dim]
 
-        let state_emb = self.encode(pixels); // [batch_size, num_timesteps, embedding_size]
+        let state_emb = self.encode(pixels); // [batch_size, num_timesteps, embedding_dim]
 
-        let input_emb = state_emb.clone().slice_dim(1, s![0..-1]); // [batch_size, context_size, embedding_size]
-        let action_emb = self.action_encoder.forward(actions); // [batch_size, context_size, action_embedding_size]
+        let input_emb = state_emb.clone().slice_dim(1, s![0..-1]); // [batch_size, context_size, embedding_dim]
+        let action_emb = self.action_encoder.forward(actions); // [batch_size, context_size, action_embedding_dim]
 
         let predicted_state = self.predictor.forward(input_emb, action_emb);
 
@@ -150,7 +150,7 @@ impl LeWorldModel {
     ///
     /// # Returns
     ///
-    /// Encoded state embeddings of shape `[batch_size, num_timesteps, embedding_size]`
+    /// Encoded state embeddings of shape `[batch_size, num_timesteps, embedding_dim]`
     fn encode(&self, pixels: Tensor<5>) -> Tensor<3> {
         let [batch_size, num_timesteps, _, _, _] = pixels.dims();
 
@@ -178,7 +178,7 @@ mod tests {
         let wm = LeWorldModelConfig::new(4)
             .with_frameskip(5)
             .with_context_size(2)
-            .with_embedding_size(192)
+            .with_embedding_dim(192)
             .init(&device);
 
         let pixels = Tensor::<5>::random([1, 2, 3, 16, 16], Distribution::Default, &device);

@@ -22,7 +22,7 @@ fn project(z: Tensor<2>, directions: Tensor<2>) -> Tensor<2> {
 #[derive(Config, Debug)]
 pub struct SIGRegConfig {
     #[config(default = 192)]
-    pub embedding_size: usize,
+    pub embedding_dim: usize,
     /// Number of random directions to project embeddings on.
     #[config(default = 1024)]
     pub num_proj: usize,
@@ -34,7 +34,7 @@ pub struct SIGRegConfig {
 /// Simplified SIGReg loss implementation
 #[derive(Module, Debug)]
 pub struct SIGReg {
-    embedding_size: usize,
+    embedding_dim: usize,
     num_proj: usize,
     /// Integration points
     t: Tensor<1>,
@@ -63,7 +63,7 @@ impl SIGRegConfig {
             * window;
 
         SIGReg {
-            embedding_size: self.embedding_size,
+            embedding_dim: self.embedding_dim,
             num_proj: self.num_proj,
             t,
             weights,
@@ -74,15 +74,15 @@ impl SIGRegConfig {
 impl SIGReg {
     /// # Shapes
     ///
-    /// - emb: `[batch_size, num_timesteps, embedding_size]`
+    /// - emb: `[batch_size, num_timesteps, embedding_dim]`
     ///
     /// # Returns
     ///
     /// SIGReg loss of shape `[1]`.
     pub fn forward(&self, emb: Tensor<3>) -> Tensor<1> {
-        debug_assert_shape!(emb, [_, _, self.embedding_size]);
+        debug_assert_shape!(emb, [_, _, self.embedding_dim]);
 
-        let directions = random_directions(self.embedding_size, self.num_proj, &self.t.device());
+        let directions = random_directions(self.embedding_dim, self.num_proj, &self.t.device());
 
         let losses = emb
             .iter_dim(1) // Iterate over the same timestep index for each batch
@@ -96,8 +96,8 @@ impl SIGReg {
     ///
     /// # Shapes
     ///
-    /// - z: [batch_size, embedding_size]
-    /// - projections: [nom_proj, embedding_size]
+    /// - z: [batch_size, embedding_dim]
+    /// - projections: [nom_proj, embedding_dim]
     /// - t: [T]
     fn inner(&self, z: Tensor<2>, directions: Tensor<2>) -> Tensor<1> {
         let [batch_size, _] = z.dims();
@@ -190,7 +190,7 @@ mod tests {
     fn weight_init() {
         let device = Device::default();
 
-        let sigreg = SIGRegConfig::new().with_embedding_size(192).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_dim(192).init(&device);
         let sum = sigreg.weights.sum().try_into_scalar::<f32>().unwrap();
 
         let sum = (sum * 100.0).round() / 100.0;
@@ -206,7 +206,7 @@ mod tests {
         let b = 1000;
         let m = 256;
 
-        let sigreg = SIGRegConfig::new().with_embedding_size(m).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_dim(m).init(&device);
         let directions = random_directions(d, m, &device);
 
         // Cheater reuses embeddings from previous episode
@@ -239,7 +239,7 @@ mod tests {
     fn batch_size_has_no_impact() {
         let device = Device::default();
 
-        let sigreg = SIGRegConfig::new().with_embedding_size(192).init(&device);
+        let sigreg = SIGRegConfig::new().with_embedding_dim(192).init(&device);
 
         let small_batch =
             Tensor::<3>::random([128, 1, 192], Distribution::Normal(0.0, 1.0), &device);

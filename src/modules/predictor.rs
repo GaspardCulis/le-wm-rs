@@ -13,7 +13,7 @@ pub struct ARPredictorConfig {
     /// Attention context window size, the maximum amount of timesteps where attention is applied
     #[config(default = 3)]
     pub context_size: usize,
-    /// The configured `embedding_size` will be used for configuring `ARPredictor`.
+    /// The configured `embedding_dim` will be used for configuring `ARPredictor`.
     #[config(default = "ConditionalBlockConfig::new()")]
     pub blocks_config: ConditionalBlockConfig,
     /// Number of attention+MLP blocks.
@@ -32,36 +32,36 @@ pub struct ARPredictor {
     emb_pos: Param<Tensor<3>>,
     emb_dropout: Dropout,
     // Save these here to not have to recompute from param dims.
-    embedding_size: usize,
-    action_embedding_size: usize,
+    embedding_dim: usize,
+    action_embedding_dim: usize,
     context_size: usize,
 }
 
 impl ARPredictorConfig {
     pub fn init(&self, device: &Device) -> ARPredictor {
-        let embedding_size = self.blocks_config.embedding_size;
-        let action_embedding_size = self.blocks_config.action_embedding_size;
+        let embedding_dim = self.blocks_config.embedding_dim;
+        let action_embedding_dim = self.blocks_config.action_embedding_dim;
 
         ARPredictor {
             blocks: (0..self.num_blocks)
                 .map(|_| self.blocks_config.init(device))
                 .collect(),
             emb_pos: Param::from_tensor(Tensor::<3>::random(
-                [1, self.context_size, embedding_size],
+                [1, self.context_size, embedding_dim],
                 Distribution::Normal(0.0, 1.0),
                 device,
             )),
             emb_dropout: DropoutConfig::new(self.emb_dropout).init(),
 
-            embedding_size,
-            action_embedding_size,
+            embedding_dim,
+            action_embedding_dim,
             context_size: self.context_size,
         }
     }
 
-    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+    pub fn with_embedding_dim(self, embedding_dim: usize) -> Self {
         Self {
-            blocks_config: self.blocks_config.with_embedding_size(embedding_size),
+            blocks_config: self.blocks_config.with_embedding_dim(embedding_dim),
             ..self
         }
     }
@@ -70,18 +70,18 @@ impl ARPredictorConfig {
 impl ARPredictor {
     /// # Shapes
     ///
-    /// - emb: `[batch_size, num_timesteps, embedding_size]`
-    /// - cond: `[batch_size, num_timesteps, action_embedding_size]`
+    /// - emb: `[batch_size, num_timesteps, embedding_dim]`
+    /// - cond: `[batch_size, num_timesteps, action_embedding_dim]`
     /// # Returns
     ///
-    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_size]`
+    /// Predicted next embeddings of shape `[batch_size, num_timesteps, embedding_dim]`
     pub fn forward(&self, emb: Tensor<3>, cond: Tensor<3>) -> Tensor<3> {
-        let [batch_size, num_timesteps, embedding_size] = emb.dims();
-        assert_eq!(embedding_size, self.embedding_size);
+        let [batch_size, num_timesteps, embedding_dim] = emb.dims();
+        assert_eq!(embedding_dim, self.embedding_dim);
         assert!(num_timesteps <= self.context_size);
 
-        let [batch_size_cond, num_timesteps_cond, action_embedding_size] = cond.dims();
-        assert_eq!(action_embedding_size, self.action_embedding_size);
+        let [batch_size_cond, num_timesteps_cond, action_embedding_dim] = cond.dims();
+        assert_eq!(action_embedding_dim, self.action_embedding_dim);
         assert_eq!(batch_size_cond, batch_size);
         assert_eq!(num_timesteps_cond, num_timesteps);
 
@@ -113,12 +113,12 @@ mod tests {
         let predictor = ARPredictorConfig::new().init(&device);
 
         let emb = Tensor::random(
-            [1, predictor.context_size, predictor.embedding_size],
+            [1, predictor.context_size, predictor.embedding_dim],
             Distribution::Default,
             &device,
         );
         let cond = Tensor::random(
-            [1, predictor.context_size, predictor.action_embedding_size],
+            [1, predictor.context_size, predictor.action_embedding_dim],
             Distribution::Default,
             &device,
         );
@@ -128,7 +128,7 @@ mod tests {
 
         assert_shape!(
             pred_emb,
-            [1, predictor.context_size, predictor.embedding_size]
+            [1, predictor.context_size, predictor.embedding_dim]
         );
 
         let emb_plus_pos_emb = emb_plus_pos_emb.try_into_vec_as::<f32>().unwrap();
@@ -147,12 +147,12 @@ mod tests {
         let num_timesteps = predictor.context_size + 1;
 
         let emb = Tensor::random(
-            [1, num_timesteps, predictor.embedding_size],
+            [1, num_timesteps, predictor.embedding_dim],
             Distribution::Default,
             &device,
         );
         let cond = Tensor::random(
-            [1, num_timesteps, predictor.action_embedding_size],
+            [1, num_timesteps, predictor.action_embedding_dim],
             Distribution::Default,
             &device,
         );

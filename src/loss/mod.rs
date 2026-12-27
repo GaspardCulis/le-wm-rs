@@ -36,9 +36,9 @@ impl LeWMLossConfig {
         }
     }
 
-    pub fn with_embedding_size(self, embedding_size: usize) -> Self {
+    pub fn with_embedding_dim(self, embedding_dim: usize) -> Self {
         Self {
-            sigreg: self.sigreg.with_embedding_size(embedding_size),
+            sigreg: self.sigreg.with_embedding_dim(embedding_dim),
             ..self
         }
     }
@@ -49,10 +49,10 @@ impl LeWMLoss {
     ///
     /// # Shapes
     ///
-    /// - predictor_emb: `[batch_size, num_timesteps, embedding_size]`
-    /// - encoder_emb: `[batch_size, num_timesteps + 1, embedding_size]`
+    /// - predictor_emb: `[batch_size, num_timesteps, embedding_dim]`
+    /// - encoder_emb: `[batch_size, num_timesteps + 1, embedding_dim]`
     pub fn forward(&self, predictor_emb: Tensor<3>, encoder_emb: Tensor<3>) -> LeWMLossOutput {
-        let target_emb = encoder_emb.clone().slice_dim(1, 1..); // [batch_size, num_timesteps, embedding_size]
+        let target_emb = encoder_emb.clone().slice_dim(1, 1..); // [batch_size, num_timesteps, embedding_dim]
         let mse = (predictor_emb - target_emb).square().mean();
         let sigreg = self.sigreg.forward(encoder_emb);
 

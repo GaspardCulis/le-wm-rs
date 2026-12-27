@@ -28,7 +28,7 @@ fn main() {
 
     let model_config = LeWorldModelConfig::new(2)
         .with_context_size(1)
-        .with_embedding_size(32);
+        .with_embedding_dim(32);
     let optimizer_config = AdamConfig::new();
     let config = TrainingConfig::new(model_config, optimizer_config)
         .with_num_workers(1)
