@@ -55,6 +55,10 @@
             self'.devShells.rust
           ];
 
+          packages = with pkgs; [
+            huggingface-cli
+          ];
+
           env = {
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
             LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
