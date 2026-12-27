@@ -42,6 +42,7 @@ struct Handles {
     ep_idx: hdf5_pure::Dataset,
     pixels: hdf5_pure::Dataset,
     action: hdf5_pure::Dataset,
+    state: hdf5_pure::Dataset,
 }
 
 /// Start with the essentials
@@ -50,6 +51,7 @@ pub struct LeWMDatasetItem {
     pub pixels: Vec<u8>,
     /// Of length `frameskip`
     pub actions: Vec<[f32; 2]>,
+    pub state: Vec<f32>,
 }
 
 fn compute_valid_window_indexes(
@@ -155,6 +157,13 @@ impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
             .action
             .read_f32_rows(window_index, num_rows as u64)
             .unwrap();
+        let state_rows = self
+            .handles
+            .state
+            .read_f32_rows(window_index, num_rows as u64)
+            .unwrap();
+
+        let state_dim = self.handles.state.shape().unwrap()[1] as usize;
 
         for i in (0..num_rows).step_by(self.frameskip) {
             let mut actions = Vec::with_capacity(self.frameskip);
@@ -168,7 +177,14 @@ impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
             let pixels_idx = i * IMAGE_SIZE_BYTES;
             let pixels = pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)].to_vec();
 
-            items.push(LeWMDatasetItem { pixels, actions });
+            let state_idx = i * state_dim;
+            let state = state_rows[state_idx..(state_idx + state_dim)].to_vec();
+
+            items.push(LeWMDatasetItem {
+                pixels,
+                actions,
+                state,
+            });
         }
 
         Ok(items)
@@ -187,6 +203,7 @@ impl Handles {
             ep_idx: file.dataset("ep_idx").unwrap(),
             pixels: file.dataset("pixels").unwrap(),
             action: file.dataset("action").unwrap(),
+            state: file.dataset("state").unwrap(),
         }
     }
 }
