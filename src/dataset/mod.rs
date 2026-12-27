@@ -256,4 +256,17 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn sample_some_state_dim_correct() {
+        let dataset = LeWMDataset::load_hf(DATASET_REPO, DATASET_FILE, 4, 1).unwrap();
+
+        for i in 0..32 {
+            let window = dataset.get(i).unwrap();
+
+            for timestep in window {
+                assert_eq!(timestep.state.len(), 7);
+            }
+        }
+    }
 }
