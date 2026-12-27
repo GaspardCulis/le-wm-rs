@@ -138,7 +138,7 @@ impl Handles {
         Self {
             ep_len: file.dataset("ep_len").unwrap(),
             ep_offset: file.dataset("ep_offset").unwrap(),
-            ep_idx: file.dataset("episode_idx").unwrap(),
+            ep_idx: file.dataset("ep_idx").unwrap(),
             pixels: file.dataset("pixels").unwrap(),
             action: file.dataset("action").unwrap(),
         }
