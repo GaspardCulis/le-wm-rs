@@ -47,8 +47,6 @@ fn main() {
     let dataset =
         LeWMDataset::load_hf("zozo-dejante/le-wm", "pusht_expert_train.h5", 2, 5).unwrap();
 
-    return;
-
     let batcher = LeWMDatasetBatcher::default();
 
     let dataloader_train = DataLoaderBuilder::new(batcher.clone())
