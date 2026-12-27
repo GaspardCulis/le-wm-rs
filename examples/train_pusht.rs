@@ -24,6 +24,8 @@ fn create_artifact_dir(artifact_dir: &str) {
 }
 
 fn main() {
+    init_tracing();
+
     let model_config = LeWorldModelConfig::new(2)
         .with_context_size(1)
         .with_embedding_size(32);

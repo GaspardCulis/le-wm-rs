@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 
 use burn::data::dataset::Dataset;
+use tracing_subscriber::EnvFilter;
 
 /// Dummy generic dataset exposing 0 items (`len() == 0`).
 #[derive(Default)]
@@ -14,4 +15,12 @@ impl<T: Send + Sync> Dataset<T> for DummyDataset<T> {
     fn len(&self) -> usize {
         0
     }
+}
+
+pub fn init_tracing() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
 }
