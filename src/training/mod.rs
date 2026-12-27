@@ -8,9 +8,8 @@ use burn::{
 };
 
 use crate::{
-    data::TwoRoomBatch,
     loss::LeWMLossOutput,
-    model::{LeWorldModel, LeWorldModelConfig, LeWorldModelOutput},
+    model::{LeWorldModel, LeWorldModelConfig, LeWorldModelInput, LeWorldModelOutput},
 };
 
 pub mod metrics;
@@ -32,7 +31,7 @@ pub struct TrainingConfig {
 }
 
 impl TrainStep for LeWorldModel {
-    type Input = TwoRoomBatch;
+    type Input = LeWorldModelInput;
     type Output = LeWorldModelOutput;
 
     fn step(&self, item: Self::Input) -> TrainOutput<Self::Output> {
@@ -46,7 +45,7 @@ impl TrainStep for LeWorldModel {
 }
 
 impl InferenceStep for LeWorldModel {
-    type Input = TwoRoomBatch;
+    type Input = LeWorldModelInput;
     type Output = LeWorldModelOutput;
 
     fn step(&self, item: Self::Input) -> Self::Output {

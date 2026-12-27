@@ -34,6 +34,15 @@ pub struct LeWorldModel {
     loss: LeWMLoss,
 }
 
+/// Where `num_timesteps <= predictor.context_size`.
+#[derive(Clone, Debug)]
+pub struct LeWorldModelInput {
+    /// `[batch_size, num_timesteps, img_channels, img_width, img_height]`
+    pub pixels: Tensor<5>,
+    /// `[batch_size, num_timesteps, action_size * frameskip]`
+    pub actions: Tensor<3>,
+}
+
 #[derive(Debug, Clone)]
 pub struct LeWorldModelOutput {
     /// Next embedding predictions of shape `[batch_size, num_timesteps, embedding_size]`.

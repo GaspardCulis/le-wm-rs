@@ -1,24 +1,19 @@
 use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
 
-use crate::data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window};
+use crate::{
+    data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window},
+    model::LeWorldModelInput,
+};
 
 #[derive(Debug, Default, Clone)]
 pub struct TwoRoomBatcher;
 
-#[derive(Clone, Debug)]
-pub struct TwoRoomBatch {
-    /// `[batch_size, num_timesteps, img_channels, img_width, img_height]`
-    pub pixels: Tensor<5>,
-    /// `[batch_size, num_timesteps, action_size * frameskip]`
-    pub actions: Tensor<3>,
-}
-
-impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
+impl Batcher<Window<TwoRoomItem>, LeWorldModelInput> for TwoRoomBatcher {
     fn batch(
         &self,
         items: Vec<Window<TwoRoomItem>>,
         device: &burn::prelude::Device,
-    ) -> TwoRoomBatch {
+    ) -> LeWorldModelInput {
         let pixels = items
             .iter()
             .map(|window| {
@@ -66,7 +61,7 @@ impl Batcher<Window<TwoRoomItem>, TwoRoomBatch> for TwoRoomBatcher {
             })
             .collect();
 
-        TwoRoomBatch {
+        LeWorldModelInput {
             pixels: Tensor::cat(pixels, 0),
             actions: Tensor::cat(actions, 0),
         }
