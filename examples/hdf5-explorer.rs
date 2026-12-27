@@ -51,8 +51,6 @@ fn main() -> std::io::Result<()> {
 
     let app_state = AppState::load(args.path);
 
-    println!("{:?}", app_state.dataset_names);
-
     ratatui::run(|terminal| {
         loop {
             terminal.draw(|frame| render(frame, &mut table_state, &app_state))?;
@@ -145,7 +143,7 @@ fn read_hdf5_string(
     let shape = d.shape().unwrap();
     let dim = shape[1..].iter().fold(1, |acc, d| acc * d);
 
-    let c = c * dim;
+    // let c = c * dim;
 
     let out = match d.dtype()? {
         DType::F32 => d
