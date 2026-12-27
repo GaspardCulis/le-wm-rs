@@ -17,3 +17,5 @@ Things I decided to do differently bcz I'm just so much smarter.
   `LayerNorm` constrained `ARPredictor` output to the unconstrained
   `StateEncoder` output, final `LayerNorm` which also got removed because it
   seemed pointless. We'll see the consequences in the training results.
+- Use **ResNet18** instead of a ViT for the `StateEncoder` for simplicity. Paper
+  says it should provide similar performance.
