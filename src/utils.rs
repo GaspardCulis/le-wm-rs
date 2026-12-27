@@ -2,6 +2,7 @@ use std::marker::PhantomData;
 
 use burn::data::dataset::Dataset;
 
+/// Dummy generic dataset exposing 0 items (`len() == 0`).
 #[derive(Default)]
 pub struct DummyDataset<T>(PhantomData<T>);
 
