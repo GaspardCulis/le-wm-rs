@@ -20,12 +20,12 @@ pub struct LeWMLoss {
 
 #[derive(Module, Debug)]
 pub struct LeWMLossOutput {
-    /// Combined `MSE + λ*SIGReg` loss of shape `[1]`.
-    pub loss: Tensor<1>,
+    /// Combined `MSE + λ*SIGReg` training objective of shape `[1]`.
+    pub objective: Tensor<1>,
     /// SIGReg loss of shape `[1]`.
-    pub sigreg_loss: Tensor<1>,
+    pub sigreg: Tensor<1>,
     /// Next embedding prediciton MSE loss of shape `[1]`.
-    pub prediction_loss: Tensor<1>,
+    pub prediction: Tensor<1>,
 }
 
 impl LeWMLossConfig {
@@ -66,9 +66,9 @@ impl LeWMLoss {
         let loss = mse.clone() + self.lambda * sigreg.clone();
 
         LeWMLossOutput {
-            loss,
-            sigreg_loss: sigreg,
-            prediction_loss: mse,
+            objective: loss,
+            sigreg,
+            prediction: mse,
         }
     }
 }

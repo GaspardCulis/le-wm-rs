@@ -7,7 +7,10 @@ use burn::{
     },
 };
 
-use crate::{loss::LeWMLossOutput, model::LeWorldModelConfig};
+use crate::{
+    loss::LeWMLossOutput,
+    model::{LeWorldModelConfig, LeWorldModelOutput},
+};
 
 pub mod metrics;
 
@@ -27,36 +30,45 @@ pub struct TrainingConfig {
     pub learning_rate: f64,
 }
 
-impl ItemLazy for LeWMLossOutput {
+impl ItemLazy for LeWorldModelOutput {
     fn sync(self) -> Result<Self, burn::tensor::ExecutionError> {
-        self.loss.device().flush()?;
-
         Ok(Self {
-            loss: self.loss.without_autodiff(),
-            sigreg_loss: self.sigreg_loss.without_autodiff(),
-            prediction_loss: self.prediction_loss.without_autodiff(),
+            output: self.output.without_autodiff(),
+            losses: self.losses.sync()?,
         })
     }
 }
 
-impl Adaptor<LossInput> for LeWMLossOutput {
-    fn adapt(&self) -> LossInput {
-        LossInput::new(self.loss.clone())
+impl ItemLazy for LeWMLossOutput {
+    fn sync(self) -> Result<Self, burn::tensor::ExecutionError> {
+        self.objective.device().flush()?;
+
+        Ok(Self {
+            objective: self.objective.without_autodiff(),
+            sigreg: self.sigreg.without_autodiff(),
+            prediction: self.prediction.without_autodiff(),
+        })
     }
 }
 
-impl Adaptor<metrics::SIGRegLossInput> for LeWMLossOutput {
+impl Adaptor<LossInput> for LeWorldModelOutput {
+    fn adapt(&self) -> LossInput {
+        LossInput::new(self.losses.objective.clone())
+    }
+}
+
+impl Adaptor<metrics::SIGRegLossInput> for LeWorldModelOutput {
     fn adapt(&self) -> metrics::SIGRegLossInput {
         metrics::SIGRegLossInput {
-            tensor: self.sigreg_loss.clone(),
+            tensor: self.losses.sigreg.clone(),
         }
     }
 }
 
-impl Adaptor<metrics::PredictionLossInput> for LeWMLossOutput {
+impl Adaptor<metrics::PredictionLossInput> for LeWorldModelOutput {
     fn adapt(&self) -> metrics::PredictionLossInput {
         metrics::PredictionLossInput {
-            tensor: self.prediction_loss.clone(),
+            tensor: self.losses.prediction.clone(),
         }
     }
 }

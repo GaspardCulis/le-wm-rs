@@ -3,7 +3,7 @@ use burn::{
     config::Config,
     module::Module,
     tensor::{Device, s},
-    train::{TrainOutput, TrainStep},
+    train::{InferenceStep, TrainOutput, TrainStep},
 };
 
 use crate::{
@@ -34,6 +34,13 @@ pub struct LeWorldModel {
     predictor: ARPredictor,
 
     loss: LeWMLoss,
+}
+
+#[derive(Debug, Clone)]
+pub struct LeWorldModelOutput {
+    /// Next embedding predictions of shape `[batch_size, num_timesteps, embedding_size]`.
+    pub output: Tensor<3>,
+    pub losses: LeWMLossOutput,
 }
 
 impl LeWorldModelConfig {
@@ -140,7 +147,7 @@ impl LeWorldModel {
     /// - actions: `[batch_size, num_timesteps, action_size * frameskip]`
     ///
     /// Where `num_timesteps = context_size + 1`.
-    pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> LeWMLossOutput {
+    pub fn forward_train(&self, pixels: Tensor<5>, actions: Tensor<3>) -> LeWorldModelOutput {
         assert_eq!(pixels.dims()[1], actions.dims()[1]);
 
         // Discard last action that is paired with the state we want to predict.
@@ -153,7 +160,12 @@ impl LeWorldModel {
 
         let predicted_state = self.predictor.forward(input_emb, action_emb);
 
-        self.loss.forward(predicted_state, state_emb)
+        let loss = self.loss.forward(predicted_state.clone(), state_emb);
+
+        LeWorldModelOutput {
+            output: predicted_state,
+            losses: loss,
+        }
     }
 
     /// # Shapes
@@ -176,7 +188,7 @@ impl LeWorldModel {
 
 impl TrainStep for LeWorldModel {
     type Input = TwoRoomBatch;
-    type Output = LeWMLossOutput;
+    type Output = LeWorldModelOutput;
 
     fn step(&self, item: Self::Input) -> TrainOutput<Self::Output> {
         let pixels = item.pixels;
@@ -184,7 +196,19 @@ impl TrainStep for LeWorldModel {
 
         let item = self.forward_train(pixels, actions);
 
-        TrainOutput::new(self, item.loss.backward(), item)
+        TrainOutput::new(self, item.losses.objective.backward(), item)
+    }
+}
+
+impl InferenceStep for LeWorldModel {
+    type Input = TwoRoomBatch;
+    type Output = LeWorldModelOutput;
+
+    fn step(&self, item: Self::Input) -> Self::Output {
+        let pixels = item.pixels;
+        let actions = item.actions;
+
+        self.forward_train(pixels, actions)
     }
 }
 
