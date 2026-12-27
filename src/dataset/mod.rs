@@ -1,6 +1,10 @@
 use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
+mod batcher;
+
+pub use batcher::LeWMDatasetBatcher;
+
 pub const IMAGE_CHANNELS: usize = 3;
 pub const IMAGE_WIDTH: usize = 224;
 pub const IMAGE_HEIGHT: usize = 224;
@@ -8,8 +12,17 @@ pub const IMAGE_SIZE_BYTES: usize = IMAGE_CHANNELS * IMAGE_WIDTH * IMAGE_HEIGHT;
 
 pub type Window<T> = Vec<T>;
 
+/// Loader for official datasets found at [huggingface.co/datasets/quentinll](https://huggingface.co/datasets/quentinll).
+/// I converted these datasets at [huggingface.co/zozo-dejante/datasets/le-wm](https://huggingface.co/zozo-dejante/datasets/le-wm) using the deflate compression for "pixels", normalized column names and limited to 10 000 episodes.
+///
+/// Required column ids are :
+/// - ep_len
+/// - ep_offset
+/// - ep_idx
+/// - pixel
+/// - action
 #[derive(Debug)]
-pub struct TwoRoomDataset {
+pub struct LeWMDataset {
     /// The amount of timesteps in the context window, add 1 for training
     window_size: usize,
     /// Amount of frames to skip
@@ -31,7 +44,7 @@ struct Handles {
 
 /// Start with the essentials
 #[derive(Debug, Clone)]
-pub struct TwoRoomItem {
+pub struct LeWMDatasetItem {
     pub pixels: Vec<u8>,
     /// Of length `frameskip`
     pub actions: Vec<[f32; 2]>,
@@ -62,7 +75,7 @@ fn compute_valid_window_indexes(
     valid_window_indexes
 }
 
-impl TwoRoomDataset {
+impl LeWMDataset {
     pub fn load<P: AsRef<std::path::Path>>(path: P, window_size: usize, frameskip: usize) -> Self {
         let file = File::open_streaming(path).unwrap();
         let handles = Handles::new(&file);
@@ -79,8 +92,8 @@ impl TwoRoomDataset {
     }
 }
 
-impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
-    fn get(&self, index: usize) -> Result<Window<TwoRoomItem>, DatasetError> {
+impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
+    fn get(&self, index: usize) -> Result<Window<LeWMDatasetItem>, DatasetError> {
         let mut items = Vec::with_capacity(self.window_size as usize);
         let window_index = self.valid_window_indexes[index];
 
@@ -109,7 +122,7 @@ impl Dataset<Vec<TwoRoomItem>> for TwoRoomDataset {
             let pixels_idx = i * IMAGE_SIZE_BYTES;
             let pixels = pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)].to_vec();
 
-            items.push(TwoRoomItem { pixels, actions });
+            items.push(LeWMDatasetItem { pixels, actions });
         }
 
         Ok(items)
@@ -125,7 +138,7 @@ impl Handles {
         Self {
             ep_len: file.dataset("ep_len").unwrap(),
             ep_offset: file.dataset("ep_offset").unwrap(),
-            ep_idx: file.dataset("ep_idx").unwrap(),
+            ep_idx: file.dataset("episode_idx").unwrap(),
             pixels: file.dataset("pixels").unwrap(),
             action: file.dataset("action").unwrap(),
         }
@@ -136,20 +149,20 @@ impl Handles {
 mod tests {
     use burn::data::dataset::Dataset as _;
 
-    use crate::data::TwoRoomDataset;
+    use super::LeWMDataset;
 
-    const DATASET_PATH: &str = "./data/tworoom_deflate.h5";
+    const DATASET_PATH: &str = "./data/pusht_expert_train.h5";
 
     #[test]
     fn len_correct() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
 
         assert_eq!(dataset.len(), 890_809);
     }
 
     #[test]
     fn episode_bounds_consistent() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
 
         let episode_lengths = dataset.handles.ep_len.read_i32().unwrap();
         let episode_offsets = dataset.handles.ep_offset.read_i64().unwrap();
@@ -167,7 +180,7 @@ mod tests {
 
     #[test]
     fn window_indexes_valid() {
-        let dataset = TwoRoomDataset::load(DATASET_PATH, 4, 1);
+        let dataset = LeWMDataset::load(DATASET_PATH, 4, 1);
 
         let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
 

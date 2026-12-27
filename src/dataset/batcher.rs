@@ -1,17 +1,16 @@
 use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
 
-use crate::{
-    data::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, TwoRoomItem, Window},
-    model::LeWorldModelInput,
-};
+use crate::model::LeWorldModelInput;
+
+use super::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, LeWMDatasetItem, Window};
 
 #[derive(Debug, Default, Clone)]
-pub struct TwoRoomBatcher;
+pub struct LeWMDatasetBatcher;
 
-impl Batcher<Window<TwoRoomItem>, LeWorldModelInput> for TwoRoomBatcher {
+impl Batcher<Window<LeWMDatasetItem>, LeWorldModelInput> for LeWMDatasetBatcher {
     fn batch(
         &self,
-        items: Vec<Window<TwoRoomItem>>,
+        items: Vec<Window<LeWMDatasetItem>>,
         device: &burn::prelude::Device,
     ) -> LeWorldModelInput {
         let pixels = items
