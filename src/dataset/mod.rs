@@ -1,3 +1,5 @@
+use std::{io::Read as _, process::Command};
+
 use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
@@ -76,7 +78,11 @@ fn compute_valid_window_indexes(
 }
 
 impl LeWMDataset {
-    pub fn load<P: AsRef<std::path::Path>>(path: P, window_size: usize, frameskip: usize) -> Self {
+    pub fn load_file<P: AsRef<std::path::Path>>(
+        path: P,
+        window_size: usize,
+        frameskip: usize,
+    ) -> Self {
         let file = File::open_streaming(path).unwrap();
         let handles = Handles::new(&file);
 
@@ -88,6 +94,42 @@ impl LeWMDataset {
             valid_window_indexes,
             file,
             handles,
+        }
+    }
+
+    pub fn load_hf(
+        repo: &str,
+        file: &str,
+        window_size: usize,
+        frameskip: usize,
+    ) -> std::io::Result<Self> {
+        let mut child = Command::new("hf")
+            .args(["download", repo, file, "--repo-type", "dataset", "--json"])
+            .stdout(std::process::Stdio::piped())
+            .spawn()?;
+
+        let mut output = String::new();
+        child.stdout.take().unwrap().read_to_string(&mut output)?;
+
+        let status = child.wait()?;
+
+        if status.success() {
+            let value: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+            let path = value
+                .as_object()
+                .unwrap()
+                .get("path")
+                .unwrap()
+                .as_str()
+                .unwrap();
+
+            Ok(Self::load_file(path, window_size, frameskip))
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                format!("HuggingFace CLI error: {:?}", child.stderr),
+            ))
         }
     }
 }
