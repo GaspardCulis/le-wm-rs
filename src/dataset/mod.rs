@@ -103,6 +103,8 @@ impl LeWMDataset {
         window_size: usize,
         frameskip: usize,
     ) -> std::io::Result<Self> {
+        tracing::info!("Downloading https://huggingface.co/datasets/{repo}/blob/main/{file}");
+
         let mut child = Command::new("hf")
             .args(["download", repo, file, "--repo-type", "dataset", "--json"])
             .stdout(std::process::Stdio::piped())
@@ -123,6 +125,8 @@ impl LeWMDataset {
                 .unwrap()
                 .as_str()
                 .unwrap();
+
+            tracing::info!("Downloaded {path}");
 
             Ok(Self::load_file(path, window_size, frameskip))
         } else {
