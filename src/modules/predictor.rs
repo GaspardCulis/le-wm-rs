@@ -14,8 +14,8 @@ pub struct ARPredictorConfig {
     #[config(default = 3)]
     pub context_size: usize,
     /// The configured `embedding_size` will be used for configuring `ARPredictor`.
-    /// Defaults to `ConditionalBlockConfig::new()`
-    pub blocks_config: Option<ConditionalBlockConfig>,
+    #[config(default = "ConditionalBlockConfig::new()")]
+    pub blocks_config: ConditionalBlockConfig,
     /// Number of attention+MLP blocks.
     #[config(default = 6)]
     pub num_blocks: usize,
@@ -39,17 +39,12 @@ pub struct ARPredictor {
 
 impl ARPredictorConfig {
     pub fn init(&self, device: &Device) -> ARPredictor {
-        let blocks_config = self
-            .blocks_config
-            .clone()
-            .unwrap_or(ConditionalBlockConfig::new());
-
-        let embedding_size = blocks_config.embedding_size;
-        let action_embedding_size = blocks_config.action_embedding_size;
+        let embedding_size = self.blocks_config.embedding_size;
+        let action_embedding_size = self.blocks_config.action_embedding_size;
 
         ARPredictor {
             blocks: (0..self.num_blocks)
-                .map(|_| blocks_config.init(device))
+                .map(|_| self.blocks_config.init(device))
                 .collect(),
             emb_pos: Param::from_tensor(Tensor::<3>::random(
                 [1, self.context_size, embedding_size],
@@ -65,13 +60,8 @@ impl ARPredictorConfig {
     }
 
     pub fn with_embedding_size(self, embedding_size: usize) -> Self {
-        let blocks_config = self
-            .blocks_config
-            .unwrap_or(ConditionalBlockConfig::new())
-            .with_embedding_size(embedding_size);
-
         Self {
-            blocks_config: Some(blocks_config),
+            blocks_config: self.blocks_config.with_embedding_size(embedding_size),
             ..self
         }
     }

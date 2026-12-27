@@ -8,8 +8,8 @@ pub use sigreg::{SIGReg, SIGRegConfig};
 pub struct LeWMLossConfig {
     #[config(default = 0.1)]
     pub lambda: f32,
-    /// Defaults to `SIGRegConfig::new()`.
-    pub sigreg: Option<SIGRegConfig>,
+    #[config(default = "SIGRegConfig::new()")]
+    pub sigreg: SIGRegConfig,
 }
 
 #[derive(Module, Debug)]
@@ -30,22 +30,15 @@ pub struct LeWMLossOutput {
 
 impl LeWMLossConfig {
     pub fn init(&self, device: &Device) -> LeWMLoss {
-        let sigreg = self.sigreg.clone().unwrap_or(SIGRegConfig::new());
-
         LeWMLoss {
-            sigreg: sigreg.init(device),
+            sigreg: self.sigreg.init(device),
             lambda: self.lambda,
         }
     }
 
     pub fn with_embedding_size(self, embedding_size: usize) -> Self {
-        let sigreg = self
-            .sigreg
-            .unwrap_or(SIGRegConfig::new())
-            .with_embedding_size(embedding_size);
-
         Self {
-            sigreg: Some(sigreg),
+            sigreg: self.sigreg.with_embedding_size(embedding_size),
             ..self
         }
     }

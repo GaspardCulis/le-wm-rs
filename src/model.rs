@@ -6,10 +6,10 @@ use burn::{
 };
 
 use crate::{
-    loss::{LeWMLoss, LeWMLossConfig, LeWMLossOutput, SIGRegConfig},
+    loss::{LeWMLoss, LeWMLossConfig, LeWMLossOutput},
     modules::{
-        ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ConditionalBlockConfig,
-        ResnetStateEncoder, ResnetStateEncoderConfig,
+        ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ResnetStateEncoder,
+        ResnetStateEncoderConfig,
     },
 };
 
@@ -18,11 +18,15 @@ pub struct LeWorldModelConfig {
     /// Has no effect if `action_encoder` is set.
     action_size: usize,
 
-    state_encoder: Option<ResnetStateEncoderConfig>,
-    action_encoder: Option<ActionEncoderConfig>,
-    predictor: Option<ARPredictorConfig>,
+    #[config(default = "ResnetStateEncoderConfig::new()")]
+    state_encoder: ResnetStateEncoderConfig,
+    #[config(default = "ActionEncoderConfig::new(action_size)")]
+    action_encoder: ActionEncoderConfig,
+    #[config(default = "ARPredictorConfig::new()")]
+    predictor: ARPredictorConfig,
 
-    loss: Option<LeWMLossConfig>,
+    #[config(default = "LeWMLossConfig::new()")]
+    loss: LeWMLossConfig,
 }
 
 #[derive(Module, Debug)]
@@ -52,81 +56,46 @@ pub struct LeWorldModelOutput {
 
 impl LeWorldModelConfig {
     pub fn init(&self, device: &Device) -> LeWorldModel {
-        let state_encoder = self
-            .state_encoder
-            .clone()
-            .unwrap_or(ResnetStateEncoderConfig::new());
-        let action_encoder = self
-            .action_encoder
-            .clone()
-            .unwrap_or(ActionEncoderConfig::new(self.action_size));
-        let predictor = self.predictor.clone().unwrap_or(ARPredictorConfig::new());
-        let blocks_config = predictor
-            .blocks_config
-            .clone()
-            .unwrap_or(ConditionalBlockConfig::new());
-        let loss = self.loss.clone().unwrap_or(LeWMLossConfig::new());
-        let sigreg = loss.sigreg.clone().unwrap_or(SIGRegConfig::new());
-
-        assert_eq!(state_encoder.embedding_size, blocks_config.embedding_size);
-        assert_eq!(state_encoder.embedding_size, sigreg.embedding_size);
         assert_eq!(
-            action_encoder.action_embedding_size,
-            blocks_config.action_embedding_size
+            self.state_encoder.embedding_size,
+            self.loss.sigreg.embedding_size
+        );
+        assert_eq!(
+            self.state_encoder.embedding_size,
+            self.predictor.blocks_config.embedding_size
+        );
+        assert_eq!(
+            self.action_encoder.action_embedding_size,
+            self.predictor.blocks_config.action_embedding_size
         );
 
-        let predictor = predictor.with_blocks_config(Some(blocks_config));
-
         LeWorldModel {
-            state_encoder: state_encoder.init(device),
-            action_encoder: action_encoder.init(device),
-            predictor: predictor.init(device),
-            loss: loss.init(device),
+            state_encoder: self.state_encoder.init(device),
+            action_encoder: self.action_encoder.init(device),
+            predictor: self.predictor.init(device),
+            loss: self.loss.init(device),
         }
     }
 
     pub fn with_context_size(self, context_size: usize) -> Self {
-        let predictor = self
-            .predictor
-            .unwrap_or(ARPredictorConfig::new())
-            .with_context_size(context_size);
-
         Self {
-            predictor: Some(predictor),
+            predictor: self.predictor.with_context_size(context_size),
             ..self
         }
     }
 
     pub fn with_embedding_size(self, embedding_size: usize) -> Self {
-        let state_encoder = self
-            .state_encoder
-            .unwrap_or(ResnetStateEncoderConfig::new())
-            .with_embedding_size(embedding_size);
-        let predictor = self
-            .predictor
-            .unwrap_or(ARPredictorConfig::new())
-            .with_embedding_size(embedding_size);
-        let loss = self
-            .loss
-            .unwrap_or(LeWMLossConfig::new())
-            .with_embedding_size(embedding_size);
-
         Self {
-            state_encoder: Some(state_encoder),
-            predictor: Some(predictor),
-            loss: Some(loss),
+            state_encoder: self.state_encoder.with_embedding_size(embedding_size),
+            predictor: self.predictor.with_embedding_size(embedding_size),
+            loss: self.loss.with_embedding_size(embedding_size),
             ..self
         }
     }
 
     pub fn with_frameskip(self, frameskip: usize) -> Self {
-        let action_encoder = self
-            .action_encoder
-            .unwrap_or(ActionEncoderConfig::new(self.action_size))
-            .with_frameskip(frameskip);
-
         Self {
-            action_encoder: Some(action_encoder),
+            action_encoder: self.action_encoder.with_frameskip(frameskip),
             ..self
         }
     }
