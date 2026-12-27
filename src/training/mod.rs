@@ -2,14 +2,15 @@ use burn::{
     config::Config,
     optim::AdamConfig,
     train::{
-        ItemLazy,
+        InferenceStep, ItemLazy, TrainOutput, TrainStep,
         metric::{Adaptor, LossInput},
     },
 };
 
 use crate::{
+    data::TwoRoomBatch,
     loss::LeWMLossOutput,
-    model::{LeWorldModelConfig, LeWorldModelOutput},
+    model::{LeWorldModel, LeWorldModelConfig, LeWorldModelOutput},
 };
 
 pub mod metrics;
@@ -28,6 +29,32 @@ pub struct TrainingConfig {
     pub seed: u64,
     #[config(default = 1.0e-4)]
     pub learning_rate: f64,
+}
+
+impl TrainStep for LeWorldModel {
+    type Input = TwoRoomBatch;
+    type Output = LeWorldModelOutput;
+
+    fn step(&self, item: Self::Input) -> TrainOutput<Self::Output> {
+        let pixels = item.pixels;
+        let actions = item.actions;
+
+        let item = self.forward_train(pixels, actions);
+
+        TrainOutput::new(self, item.losses.objective.backward(), item)
+    }
+}
+
+impl InferenceStep for LeWorldModel {
+    type Input = TwoRoomBatch;
+    type Output = LeWorldModelOutput;
+
+    fn step(&self, item: Self::Input) -> Self::Output {
+        let pixels = item.pixels;
+        let actions = item.actions;
+
+        self.forward_train(pixels, actions)
+    }
 }
 
 impl ItemLazy for LeWorldModelOutput {

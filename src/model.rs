@@ -3,11 +3,9 @@ use burn::{
     config::Config,
     module::Module,
     tensor::{Device, s},
-    train::{InferenceStep, TrainOutput, TrainStep},
 };
 
 use crate::{
-    data::TwoRoomBatch,
     loss::{LeWMLoss, LeWMLossConfig, LeWMLossOutput, SIGRegConfig},
     modules::{
         ARPredictor, ARPredictorConfig, ActionEncoder, ActionEncoderConfig, ConditionalBlockConfig,
@@ -183,32 +181,6 @@ impl LeWorldModel {
         let state_emb = self.state_encoder.forward(state);
 
         state_emb.reshape([batch_size as i32, num_timesteps as i32, -1])
-    }
-}
-
-impl TrainStep for LeWorldModel {
-    type Input = TwoRoomBatch;
-    type Output = LeWorldModelOutput;
-
-    fn step(&self, item: Self::Input) -> TrainOutput<Self::Output> {
-        let pixels = item.pixels;
-        let actions = item.actions;
-
-        let item = self.forward_train(pixels, actions);
-
-        TrainOutput::new(self, item.losses.objective.backward(), item)
-    }
-}
-
-impl InferenceStep for LeWorldModel {
-    type Input = TwoRoomBatch;
-    type Output = LeWorldModelOutput;
-
-    fn step(&self, item: Self::Input) -> Self::Output {
-        let pixels = item.pixels;
-        let actions = item.actions;
-
-        self.forward_train(pixels, actions)
     }
 }
 
