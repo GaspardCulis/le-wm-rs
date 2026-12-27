@@ -15,7 +15,7 @@ use le_wm_rs::{
         TrainingConfig,
         metrics::{PredictionLossMetric, SIGRegLossMetric},
     },
-    utils::DummyDataset,
+    utils::{DummyDataset, init_tracing},
 };
 
 fn create_artifact_dir(artifact_dir: &str) {
