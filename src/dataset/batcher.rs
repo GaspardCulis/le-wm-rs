@@ -1,8 +1,8 @@
-use burn::{Tensor, data::dataloader::batcher::Batcher, tensor::TensorData};
+use burn::{data::dataloader::batcher::Batcher, tensor::TensorData, Tensor};
 
 use crate::model::LeWorldModelInput;
 
-use super::{IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH, LeWMDatasetItem, Window};
+use super::{LeWMDatasetItem, Window, IMAGE_CHANNELS, IMAGE_HEIGHT, IMAGE_WIDTH};
 
 #[derive(Debug, Default, Clone)]
 pub struct LeWMDatasetBatcher;
@@ -29,7 +29,7 @@ impl Batcher<Window<LeWMDatasetItem>, LeWorldModelInput> for LeWMDatasetBatcher 
                                 IMAGE_CHANNELS,
                             ])
                             // Reshape for convolutions right away
-                            .permute([0, 1, 4, 3, 2])
+                            .permute([0, 1, 4, 2, 3])
                     })
                     // normalize
                     .map(|tensor| tensor / 255)
