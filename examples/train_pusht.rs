@@ -9,13 +9,12 @@ use burn::{
     train::{Learner, SupervisedTraining, metric::LossMetric},
 };
 use le_wm_rs::{
-    dataset::{LeWMDataset, LeWMDatasetBatcher, LeWMDatasetItem},
+    dataset::{LeWMDataset, LeWMDatasetBatcher},
     model::LeWorldModelConfig,
     training::{
         TrainingConfig,
         metrics::{PredictionLossMetric, SIGRegLossMetric},
     },
-    utils::DummyDataset,
 };
 
 fn create_artifact_dir(artifact_dir: &str) {
@@ -43,19 +42,21 @@ fn main() {
     let dataset =
         LeWMDataset::load_hf("zozo-dejante/le-wm", "pusht_expert_train.h5", 4, 5).unwrap();
 
+    let (train, test) = dataset.split_train_test();
+
     let batcher = LeWMDatasetBatcher::default();
 
     let dataloader_train = DataLoaderBuilder::new(batcher.clone())
         .batch_size(config.batch_size)
         .shuffle(config.seed)
         .num_workers(config.num_workers)
-        .build(dataset);
+        .build(train);
 
     let dataloader_test = DataLoaderBuilder::new(batcher)
         .batch_size(config.batch_size)
         .shuffle(config.seed)
         .num_workers(config.num_workers)
-        .build(DummyDataset::<Vec<LeWMDatasetItem>>::default());
+        .build(test);
 
     let training = SupervisedTraining::new(artifact_dir, dataloader_train, dataloader_test)
         .metrics((
