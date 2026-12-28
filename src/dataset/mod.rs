@@ -35,7 +35,7 @@ pub struct LeWMDataset {
     handles: Handles,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Handles {
     ep_len: hdf5_pure::Dataset,
     ep_offset: hdf5_pure::Dataset,
@@ -137,6 +137,31 @@ impl LeWMDataset {
                 format!("HuggingFace CLI error: {:?}", child.stderr),
             ))
         }
+    }
+
+    /// Splits valid window indexes into 80%-20% train and test subsets
+    pub fn split_train_test(self) -> (Self, Self) {
+        let split_idx = (self.valid_window_indexes.len() as f32 * 0.8) as usize;
+
+        let train = self.valid_window_indexes[0..split_idx].to_vec();
+        let test = self.valid_window_indexes[split_idx..].to_vec();
+
+        (
+            Self {
+                valid_window_indexes: train,
+                window_size: self.window_size,
+                frameskip: self.frameskip,
+                file: self.file.clone(),
+                handles: self.handles.clone(),
+            },
+            Self {
+                valid_window_indexes: test,
+                window_size: self.window_size,
+                frameskip: self.frameskip,
+                file: self.file,
+                handles: self.handles,
+            },
+        )
     }
 }
 
