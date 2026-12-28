@@ -139,11 +139,19 @@ impl LeWMDataset {
         }
     }
 
-    /// Splits valid window indexes into 80%-20% train and test subsets
+    /// Splits episode windows into 80%-20% train and test subsets, preventing episode leak between splits.
     pub fn split_train_test(self) -> (Self, Self) {
-        let split_idx = (self.valid_window_indexes.len() as f32 * 0.8) as usize;
+        let ep_offsets = self.handles.ep_offset.read_i64().unwrap();
+        let ep_split_idx = (ep_offsets.len() as f32 * 0.8) as usize;
+        let split_idx = ep_offsets[ep_split_idx] as u64;
 
-        let train = self.valid_window_indexes[0..split_idx].to_vec();
+        let split_idx = self
+            .valid_window_indexes
+            .iter()
+            .position(|idx| *idx == split_idx)
+            .unwrap();
+
+        let train = self.valid_window_indexes[..split_idx].to_vec();
         let test = self.valid_window_indexes[split_idx..].to_vec();
 
         (
