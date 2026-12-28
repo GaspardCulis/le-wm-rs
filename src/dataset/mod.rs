@@ -302,4 +302,18 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn train_test_no_episode_overlap() {
+        let dataset = LeWMDataset::load_hf(DATASET_REPO, DATASET_FILE, 4, 1).unwrap();
+
+        let episode_indexes = dataset.handles.ep_idx.read_i32().unwrap();
+
+        let (train, test) = dataset.split_train_test();
+
+        let train_last = *train.valid_window_indexes.last().unwrap() as usize;
+        let test_first = *test.valid_window_indexes.first().unwrap() as usize;
+
+        assert_ne!(episode_indexes[train_last], episode_indexes[test_first]);
+    }
 }
