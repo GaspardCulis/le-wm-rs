@@ -151,7 +151,7 @@ impl LeWorldModel {
     /// # Returns
     ///
     /// Encoded state embeddings of shape `[batch_size, num_timesteps, embedding_dim]`
-    fn encode(&self, pixels: Tensor<5>) -> Tensor<3> {
+    pub fn encode(&self, pixels: Tensor<5>) -> Tensor<3> {
         let [batch_size, num_timesteps, _, _, _] = pixels.dims();
 
         // State encoder does not take time into a count
