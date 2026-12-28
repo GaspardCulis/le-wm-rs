@@ -15,7 +15,7 @@ use le_wm_rs::{
         TrainingConfig,
         metrics::{PredictionLossMetric, SIGRegLossMetric},
     },
-    utils::{DummyDataset, init_tracing},
+    utils::DummyDataset,
 };
 
 fn create_artifact_dir(artifact_dir: &str) {
@@ -24,11 +24,7 @@ fn create_artifact_dir(artifact_dir: &str) {
 }
 
 fn main() {
-    init_tracing();
-
-    let model_config = LeWorldModelConfig::new(2)
-        .with_context_size(1)
-        .with_embedding_dim(32);
+    let model_config = LeWorldModelConfig::new(2);
     let optimizer_config = AdamConfig::new();
     let config = TrainingConfig::new(model_config, optimizer_config)
         .with_num_workers(1)
@@ -45,7 +41,7 @@ fn main() {
     let autodiff_device = device.autodiff();
 
     let dataset =
-        LeWMDataset::load_hf("zozo-dejante/le-wm", "pusht_expert_train.h5", 2, 5).unwrap();
+        LeWMDataset::load_hf("zozo-dejante/le-wm", "pusht_expert_train.h5", 4, 5).unwrap();
 
     let batcher = LeWMDatasetBatcher::default();
 
