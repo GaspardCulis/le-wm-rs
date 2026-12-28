@@ -148,7 +148,7 @@ impl LeWMDataset {
         let split_idx = self
             .valid_window_indexes
             .iter()
-            .position(|idx| *idx == split_idx)
+            .position(|&idx| idx == split_idx)
             .unwrap();
 
         let train = self.valid_window_indexes[..split_idx].to_vec();
@@ -243,6 +243,8 @@ impl Handles {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use burn::data::dataset::Dataset as _;
 
     use super::LeWMDataset;
@@ -311,9 +313,18 @@ mod tests {
 
         let (train, test) = dataset.split_train_test();
 
-        let train_last = *train.valid_window_indexes.last().unwrap() as usize;
-        let test_first = *test.valid_window_indexes.first().unwrap() as usize;
+        let train_eps: HashSet<i32> = train
+            .valid_window_indexes
+            .iter()
+            .map(|&r| episode_indexes[r as usize])
+            .collect();
+        let test_eps: HashSet<i32> = test
+            .valid_window_indexes
+            .iter()
+            .map(|&r| episode_indexes[r as usize])
+            .collect();
 
-        assert_ne!(episode_indexes[train_last], episode_indexes[test_first]);
+        assert!(!test_eps.is_empty());
+        assert!(train_eps.is_disjoint(&test_eps));
     }
 }
