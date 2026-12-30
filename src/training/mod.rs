@@ -1,6 +1,6 @@
 use burn::{
     config::Config,
-    optim::AdamConfig,
+    optim::AdamWConfig,
     train::{
         InferenceStep, ItemLazy, TrainOutput, TrainStep,
         metric::{Adaptor, LossInput},
@@ -17,7 +17,7 @@ pub mod metrics;
 #[derive(Config, Debug)]
 pub struct TrainingConfig {
     pub model: LeWorldModelConfig,
-    pub optimizer: AdamConfig,
+    pub optimizer: AdamWConfig,
     #[config(default = 10)]
     pub num_epochs: usize,
     #[config(default = 64)]
@@ -26,7 +26,7 @@ pub struct TrainingConfig {
     pub num_workers: usize,
     #[config(default = 42)]
     pub seed: u64,
-    #[config(default = 1.0e-4)]
+    #[config(default = 5e-5)]
     pub learning_rate: f64,
 }
 

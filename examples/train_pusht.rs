@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use burn::{
     config::Config as _,
     data::dataloader::DataLoaderBuilder,
+    grad_clipping::GradientClippingConfig,
     module::Module as _,
-    optim::AdamConfig,
+    optim::AdamWConfig,
     tensor::Device,
     train::{Learner, SupervisedTraining, metric::LossMetric},
 };
@@ -24,7 +25,9 @@ fn create_artifact_dir(artifact_dir: &str) {
 
 fn main() {
     let model_config = LeWorldModelConfig::new(2);
-    let optimizer_config = AdamConfig::new();
+    let optimizer_config = AdamWConfig::new()
+        .with_grad_clipping(Some(GradientClippingConfig::Value(1.0)))
+        .with_weight_decay(1e-3);
     let config = TrainingConfig::new(model_config, optimizer_config)
         .with_num_workers(1)
         .with_batch_size(16);
