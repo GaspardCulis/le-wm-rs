@@ -19,7 +19,7 @@ use crate::modules::{AdaLN, AdaLNConfig};
 pub struct ConditionalBlockConfig {
     #[config(default = 192)]
     pub embedding_dim: usize,
-    #[config(default = 16)]
+    #[config(default = 192)]
     pub action_embedding_dim: usize,
     /// Amount of attention heads
     #[config(default = 16)]

@@ -12,7 +12,7 @@ pub struct ActionEncoderConfig {
     /// When multiplied by `action_embedding_dim`, gives the size of the hidden layers.
     #[config(default = 4)]
     pub mlp_scale: usize,
-    #[config(default = 16)]
+    #[config(default = 192)]
     pub action_embedding_dim: usize,
     #[config(default = 5)]
     pub frameskip: usize,
