@@ -23,9 +23,6 @@ pub struct ConditionalBlockConfig {
     /// Amount of attention heads
     #[config(default = 16)]
     pub num_heads: usize,
-    /// Size of an attention head
-    #[config(default = 64)]
-    pub head_dim: usize,
     /// Size of the MLP hidden layer
     #[config(default = 2048)]
     pub mlp_dim: usize,
@@ -47,7 +44,6 @@ impl ConditionalBlockConfig {
         ConditionalBlock {
             attention: MultiHeadAttentionConfig::new(self.embedding_dim, self.num_heads)
                 .with_dropout(self.dropout)
-                .with_d_k(self.head_dim)
                 .init(device),
             mlp: PositionWiseFeedForwardConfig::new(self.embedding_dim, self.mlp_dim)
                 .with_dropout(self.dropout)
