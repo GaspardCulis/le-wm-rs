@@ -16,7 +16,6 @@
         "embedding_dim": 192,
         "action_embedding_dim": 192,
         "num_heads": 16,
-        "head_dim": 64,
         "mlp_dim": 2048,
         "dropout": 0.1
       },
