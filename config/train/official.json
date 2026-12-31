@@ -1,0 +1,50 @@
+{
+  "model": {
+    "action_dim": 2,
+    "state_encoder": {
+      "embedding_dim": 192
+    },
+    "action_encoder": {
+      "action_dim": 2,
+      "mlp_scale": 4,
+      "action_embedding_dim": 192,
+      "frameskip": 5
+    },
+    "predictor": {
+      "context_size": 3,
+      "blocks_config": {
+        "embedding_dim": 192,
+        "action_embedding_dim": 192,
+        "num_heads": 16,
+        "mlp_dim": 2048,
+        "dropout": 0.1
+      },
+      "num_blocks": 6,
+      "emb_dropout": 0.0
+    },
+    "loss": {
+      "lambda": 0.1,
+      "sigreg": {
+        "embedding_dim": 192,
+        "num_proj": 1024,
+        "num_sample_points": 17
+      }
+    }
+  },
+  "optimizer": {
+    "grad_clipping": {
+      "Value": 1.0
+    },
+    "beta_1": 0.9,
+    "beta_2": 0.999,
+    "epsilon": 0.00001,
+    "weight_decay": 0.001,
+    "cautious_weight_decay": false,
+    "amsgrad": false
+  },
+  "num_epochs": 10,
+  "batch_size": 128,
+  "num_workers": 6,
+  "seed": 42,
+  "learning_rate": 0.00005
+}
