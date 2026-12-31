@@ -1,49 +1,66 @@
-use std::path::PathBuf;
+use std::{io::BufReader, path::PathBuf};
 
 use burn::{
     config::Config as _,
     data::dataloader::DataLoaderBuilder,
-    grad_clipping::GradientClippingConfig,
     module::Module as _,
-    optim::AdamWConfig,
     tensor::Device,
     train::{Learner, SupervisedTraining, metric::LossMetric},
 };
+use clap::Parser;
 use le_wm_rs::{
     dataset::{LeWMDataset, LeWMDatasetBatcher},
-    model::LeWorldModelConfig,
     training::{
         TrainingConfig,
         metrics::{PredictionLossMetric, SIGRegLossMetric},
     },
 };
 
-fn create_artifact_dir(artifact_dir: &str) {
-    std::fs::remove_file(PathBuf::from(artifact_dir).join("experiment.log")).ok();
+#[derive(Parser)]
+struct Args {
+    /// `TrainingConfig` config file.
+    #[arg(short, long, value_name = "FILE")]
+    config: PathBuf,
+
+    /// Artifacts directory, defaults to `./artifacts`.
+    #[arg(short = 'a', long, value_name = "DIRECTORY")]
+    artifacts_dir: Option<PathBuf>,
+
+    #[arg(short = 'r', long, default_value_t = "zozo-dejante/le-wm".into())]
+    dataset_repo: String,
+
+    #[arg(short = 'f', long, default_value_t = "pusht_expert_train.h5".into())]
+    dataset_file: String,
+}
+
+fn create_artifact_dir(artifact_dir: &PathBuf) {
+    std::fs::remove_file(artifact_dir.join("experiment.log")).ok();
     std::fs::create_dir_all(artifact_dir).ok();
 }
 
-fn main() {
-    let model_config = LeWorldModelConfig::new(2);
-    let optimizer_config = AdamWConfig::new()
-        .with_grad_clipping(Some(GradientClippingConfig::Value(1.0)))
-        .with_weight_decay(1e-3);
-    let config = TrainingConfig::new(model_config, optimizer_config)
-        .with_num_workers(1)
-        .with_batch_size(16);
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = Args::parse();
 
-    let artifact_dir = "artifacts";
-    create_artifact_dir(artifact_dir);
+    let config: TrainingConfig =
+        serde_json::from_reader(BufReader::new(std::fs::File::open(args.config)?))?;
+
+    let artifact_dir = args.artifacts_dir.unwrap_or("artifacts".into());
+
+    create_artifact_dir(&artifact_dir);
     config
-        .save(format!("{artifact_dir}/config.json"))
+        .save(format!("{}/config.json", artifact_dir.display()))
         .expect("Config should be saved successfully");
 
     let device = Device::default();
     device.seed(config.seed);
     let autodiff_device = device.autodiff();
 
-    let dataset =
-        LeWMDataset::load_hf("zozo-dejante/le-wm", "pusht_expert_train.h5", 4, 5).unwrap();
+    let dataset = LeWMDataset::load_hf(
+        &args.dataset_repo,
+        &args.dataset_file,
+        config.model.context_size() + 1,
+        config.model.frameskip(),
+    )?;
 
     let (train, test) = dataset.split_train_test();
 
@@ -61,7 +78,7 @@ fn main() {
         .num_workers(config.num_workers)
         .build(test);
 
-    let training = SupervisedTraining::new(artifact_dir, dataloader_train, dataloader_test)
+    let training = SupervisedTraining::new(&artifact_dir, dataloader_train, dataloader_test)
         .metrics((
             LossMetric::new(),
             SIGRegLossMetric::default(),
@@ -81,6 +98,7 @@ fn main() {
     result
         .model
         .into_record()
-        .save(format!("{artifact_dir}/model"))
-        .expect("Trained model should be saved successfully");
+        .save(format!("{}/model", artifact_dir.display()))?;
+
+    Ok(())
 }
