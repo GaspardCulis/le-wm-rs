@@ -141,7 +141,7 @@ impl LeWMDataset {
     /// Splits episode windows into 80%-20% train and test subsets, preventing episode leak between splits.
     pub fn split_train_test(self) -> (Self, Self) {
         let ep_offsets = self.handles.ep_offset.read_i64().unwrap();
-        let ep_split_idx = (ep_offsets.len() as f32 * 0.8) as usize;
+        let ep_split_idx = (ep_offsets.len() as f32 * 0.9) as usize;
         let split_idx = ep_offsets[ep_split_idx] as u64;
 
         let split_idx = self
