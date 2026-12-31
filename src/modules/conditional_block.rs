@@ -14,7 +14,6 @@ use burn::{
 
 use crate::modules::{AdaLN, AdaLNConfig};
 
-/// `head_size` cannot be defined with Burn and defaults to `d_model / n_heads`.
 #[derive(Config, Debug)]
 pub struct ConditionalBlockConfig {
     #[config(default = 192)]
