@@ -13,7 +13,6 @@ struct Args {
 }
 
 struct AppState {
-    file: File,
     dataset_names: Vec<String>,
     datasets: Vec<Dataset>,
 }
@@ -35,7 +34,6 @@ impl AppState {
             .collect::<Vec<_>>();
 
         Self {
-            file,
             dataset_names,
             datasets,
         }
