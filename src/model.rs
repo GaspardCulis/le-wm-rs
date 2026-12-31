@@ -99,6 +99,14 @@ impl LeWorldModelConfig {
             ..self
         }
     }
+
+    pub fn context_size(&self) -> usize {
+        self.predictor.context_size
+    }
+
+    pub fn frameskip(&self) -> usize {
+        self.action_encoder.frameskip
+    }
 }
 
 impl LeWorldModel {
