@@ -8,8 +8,11 @@ default = ["dataset"]
 dataset = ["dep:hdf5-pure", "dep:serde_json"]
 
 [dependencies]
-burn = { version = "0.22", features = ["wgpu", "train"] }
-resnet-burn = { git = "https://github.com/tracel-ai/models", package = "resnet-burn", default-features = false }
+burn = { git = "https://github.com/GaspardCulis/burn", features = [
+  "wgpu",
+  "train",
+] }
+resnet-burn = { git = "https://github.com/GaspardCulis/burn-models", package = "resnet-burn", default-features = false }
 
 hdf5-pure = { version = "0.48", optional = true }
 serde_json = { version = "1.0", optional = true }
@@ -21,6 +24,3 @@ tracing-subscriber = "0.3"
 clap = { version = "4.6", features = ["derive"] }
 crossterm = "0.29"
 ratatui = "0.30"
-
-[patch.crates-io]
-systemstat = { git = "https://github.com/valpackett/systemstat", tag = "v0.2.7" }
