@@ -44,6 +44,7 @@ impl ConditionalBlockConfig {
         ConditionalBlock {
             attention: MultiHeadAttentionConfig::new(self.embedding_dim, self.num_heads)
                 .with_dropout(self.dropout)
+                .with_query_bias(false)
                 .init(device),
             mlp: PositionWiseFeedForwardConfig::new(self.embedding_dim, self.mlp_dim)
                 .with_dropout(self.dropout)
