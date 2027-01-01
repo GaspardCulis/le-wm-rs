@@ -4,8 +4,10 @@ use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
 mod batcher;
+mod normalizer;
 
 pub use batcher::LeWMDatasetBatcher;
+pub use normalizer::Normalizer;
 
 pub const IMAGE_CHANNELS: usize = 3;
 pub const IMAGE_WIDTH: usize = 224;
