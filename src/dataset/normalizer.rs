@@ -47,4 +47,12 @@ impl Normalizer {
             std: std.into_iter().map(|e| e as f32).collect(),
         })
     }
+
+    pub fn apply(&self, col: usize, value: f32) -> f32 {
+        if value.is_nan() {
+            0.0
+        } else {
+            (value - self.mean[col]) / self.std[col]
+        }
+    }
 }
