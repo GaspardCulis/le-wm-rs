@@ -35,6 +35,7 @@ pub struct LeWMDataset {
     valid_window_indexes: Vec<u64>,
     file: File,
     handles: Handles,
+    action_normalizer: Normalizer,
 }
 
 #[derive(Debug, Clone)]
@@ -90,6 +91,7 @@ impl LeWMDataset {
         let handles = Handles::new(&file);
 
         let valid_window_indexes = compute_valid_window_indexes(&handles, window_size, frameskip);
+        let action_normalizer = Normalizer::build(&handles.action).unwrap();
 
         Self {
             window_size,
@@ -97,6 +99,7 @@ impl LeWMDataset {
             valid_window_indexes,
             file,
             handles,
+            action_normalizer,
         }
     }
 
@@ -162,6 +165,7 @@ impl LeWMDataset {
                 frameskip: self.frameskip,
                 file: self.file.clone(),
                 handles: self.handles.clone(),
+                action_normalizer: self.action_normalizer.clone(),
             },
             Self {
                 valid_window_indexes: test,
@@ -169,6 +173,7 @@ impl LeWMDataset {
                 frameskip: self.frameskip,
                 file: self.file,
                 handles: self.handles,
+                action_normalizer: self.action_normalizer.clone(),
             },
         )
     }
@@ -204,6 +209,12 @@ impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
             for f in 0..self.frameskip {
                 let action_idx = (i + f) * 2;
                 let action = [action_rows[action_idx], action_rows[action_idx + 1]];
+
+                // Normalize
+                let action = [
+                    self.action_normalizer.apply(0, action[0]),
+                    self.action_normalizer.apply(1, action[1]),
+                ];
 
                 actions.push(action);
             }

@@ -1,5 +1,6 @@
 use hdf5_pure::Dataset;
 
+#[derive(Debug, Clone)]
 pub struct Normalizer {
     /// Per column mean
     pub mean: Vec<f32>,
