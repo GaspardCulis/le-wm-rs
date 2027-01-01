@@ -69,7 +69,7 @@ fn compute_valid_window_indexes(
         let ep_len = ep_len as usize;
         if ep_len >= required_len {
             let valid_window_count = ep_len - required_len + 1;
-            for timestep_offset in (0..valid_window_count).step_by(frameskip) {
+            for timestep_offset in (0..valid_window_count) {
                 valid_window_indexes.push(ep_offset as u64 + timestep_offset as u64);
             }
         }
