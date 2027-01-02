@@ -14,6 +14,7 @@ use le_wm_rs::{
         TrainingConfig,
         metrics::{PredictionLossMetric, SIGRegLossMetric},
     },
+    utils::create_artifact_dir,
 };
 
 #[derive(Parser)]
@@ -31,11 +32,6 @@ struct Args {
 
     #[arg(short = 'f', long, default_value_t = "pusht_expert_train.h5".into())]
     dataset_file: String,
-}
-
-fn create_artifact_dir(artifact_dir: &PathBuf) {
-    std::fs::remove_file(artifact_dir.join("experiment.log")).ok();
-    std::fs::create_dir_all(artifact_dir).ok();
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
