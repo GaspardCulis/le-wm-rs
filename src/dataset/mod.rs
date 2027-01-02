@@ -235,7 +235,11 @@ impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
             let pixels = pixels_rows[pixels_idx..(pixels_idx + IMAGE_SIZE_BYTES)].to_vec();
 
             let state_idx = i * state_dim;
-            let state = state_rows[state_idx..(state_idx + state_dim)].to_vec();
+            let state = state_rows[state_idx..(state_idx + state_dim)]
+                .into_iter()
+                .enumerate()
+                .map(|(col, value)| self.state_normalizer.apply(col, *value))
+                .collect();
 
             items.push(LeWMDatasetItem {
                 pixels,
