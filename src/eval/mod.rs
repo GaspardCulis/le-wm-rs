@@ -68,7 +68,9 @@ pub fn train_probe(
 
     let model = model_config.init(&autodiff_device).load_file(model_path);
 
-    let probe = LinearProbeConfig::new(config.state_dim).init(model.clone(), &autodiff_device);
+    let probe = LinearProbeConfig::new(config.state_dim)
+        .with_embedding_dim(model_config.embedding_dim())
+        .init(model.clone(), &autodiff_device);
     let result = training.launch(Learner::new(
         probe,
         config.optimizer.init(),
