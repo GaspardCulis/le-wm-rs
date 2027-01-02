@@ -42,9 +42,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let artifact_dir = args.artifacts_dir.unwrap_or("artifacts".into());
 
-    create_artifact_dir(artifact_dir);
+    create_artifact_dir(&artifact_dir);
     config
-        .save(format!("{}/config.json", artifact_dir.display()))
+        .save(artifact_dir.join("config.json"))
         .expect("Config should be saved successfully");
 
     let device = Device::default();
