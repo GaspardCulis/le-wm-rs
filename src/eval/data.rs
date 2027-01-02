@@ -44,7 +44,6 @@ impl Batcher<Window<LeWMDatasetItem>, LeWMProbingInput> for LeWMProbingBatcher {
                             self.state_dim,
                         ])
                     })
-                    .map(|tensor| tensor / 224.0)
                     .collect();
 
                 Tensor::cat(window, 1)
