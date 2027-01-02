@@ -41,7 +41,7 @@ impl Batcher<Window<LeWMDatasetItem>, LeWMProbingInput> for LeWMProbingBatcher {
                         Tensor::<1>::from_data(data, device).reshape([
                             1, // batch
                             1, // window
-                            7,
+                            self.state_dim,
                         ])
                     })
                     .map(|tensor| tensor / 224.0)
