@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, path::PathBuf};
 
 use burn::data::dataset::Dataset;
 use tracing_subscriber::EnvFilter;
