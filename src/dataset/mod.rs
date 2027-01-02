@@ -88,9 +88,9 @@ impl LeWMDataset {
         path: P,
         window_size: usize,
         frameskip: usize,
-    ) -> Self {
-        let file = File::open_streaming(path).unwrap();
-        let handles = Handles::new(&file);
+    ) -> Result<Self, hdf5_pure::Error> {
+        let file = File::open_streaming(path)?;
+        let handles = Handles::new(&file)?;
 
         let valid_window_indexes = compute_valid_window_indexes(&handles, window_size, frameskip);
 
@@ -102,7 +102,7 @@ impl LeWMDataset {
         let state_normalizer =
             Normalizer::build(handles.state.read_f32().unwrap(), state_dim as usize);
 
-        Self {
+        Ok(Self {
             window_size,
             frameskip,
             valid_window_indexes,
@@ -110,7 +110,7 @@ impl LeWMDataset {
             handles,
             action_normalizer,
             state_normalizer,
-        }
+        })
     }
 
     pub fn load_hf(
@@ -144,7 +144,7 @@ impl LeWMDataset {
 
             tracing::info!("Downloaded {path}");
 
-            Ok(Self::load_file(path, window_size, frameskip))
+            Ok(Self::load_file(path, window_size, frameskip).unwrap())
         } else {
             Err(std::io::Error::new(
                 std::io::ErrorKind::Interrupted,
@@ -176,6 +176,7 @@ impl LeWMDataset {
                 file: self.file.clone(),
                 handles: self.handles.clone(),
                 action_normalizer: self.action_normalizer.clone(),
+                state_normalizer: self.state_normalizer.clone(),
             },
             Self {
                 valid_window_indexes: test,
@@ -184,6 +185,7 @@ impl LeWMDataset {
                 file: self.file,
                 handles: self.handles,
                 action_normalizer: self.action_normalizer.clone(),
+                state_normalizer: self.state_normalizer.clone(),
             },
         )
     }
@@ -251,14 +253,14 @@ impl Dataset<Vec<LeWMDatasetItem>> for LeWMDataset {
 }
 
 impl Handles {
-    fn new(file: &File) -> Self {
-        Self {
-            ep_len: file.dataset("ep_len").unwrap(),
-            ep_offset: file.dataset("ep_offset").unwrap(),
-            pixels: file.dataset("pixels").unwrap(),
-            action: file.dataset("action").unwrap(),
-            state: file.dataset("state").unwrap(),
-        }
+    fn new(file: &File) -> Result<Self, hdf5_pure::Error> {
+        Ok(Self {
+            ep_len: file.dataset("ep_len")?,
+            ep_offset: file.dataset("ep_offset")?,
+            pixels: file.dataset("pixels")?,
+            action: file.dataset("action")?,
+            state: file.dataset("state")?,
+        })
     }
 }
 
