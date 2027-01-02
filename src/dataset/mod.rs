@@ -4,10 +4,10 @@ use burn::data::dataset::{Dataset, DatasetError};
 use hdf5_pure::File;
 
 mod batcher;
-mod normalizer;
 
 pub use batcher::LeWMDatasetBatcher;
-pub use normalizer::Normalizer;
+
+use crate::normalizer::Normalizer;
 
 pub const IMAGE_CHANNELS: usize = 3;
 pub const IMAGE_WIDTH: usize = 224;
@@ -91,7 +91,7 @@ impl LeWMDataset {
         let handles = Handles::new(&file);
 
         let valid_window_indexes = compute_valid_window_indexes(&handles, window_size, frameskip);
-        let action_normalizer = Normalizer::build(&handles.action).unwrap();
+        let action_normalizer = Normalizer::build(handles.action.read_f32().unwrap(), 2);
 
         Self {
             window_size,
