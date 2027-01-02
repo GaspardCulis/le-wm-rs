@@ -25,7 +25,7 @@ pub fn init_tracing() {
         .init();
 }
 
-pub fn create_artifact_dir(artifact_dir: &str) {
-    std::fs::remove_file(PathBuf::from(artifact_dir).join("experiment.log")).ok();
+pub fn create_artifact_dir(artifact_dir: &PathBuf) {
+    std::fs::remove_file(artifact_dir.join("experiment.log")).ok();
     std::fs::create_dir_all(artifact_dir).ok();
 }
