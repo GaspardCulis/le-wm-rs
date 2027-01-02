@@ -1,0 +1,19 @@
+{
+  "optimizer": {
+    "grad_clipping": {
+      "Value": 1.0
+    },
+    "beta_1": 0.9,
+    "beta_2": 0.999,
+    "epsilon": 0.00001,
+    "weight_decay": 0.001,
+    "cautious_weight_decay": false,
+    "amsgrad": false
+  },
+  "state_dim": 7,
+  "num_epochs": 10,
+  "batch_size": 128,
+  "num_workers": 6,
+  "seed": 42,
+  "learning_rate": 1e-3
+}
