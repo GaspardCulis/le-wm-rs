@@ -107,6 +107,10 @@ impl LeWorldModelConfig {
     pub fn frameskip(&self) -> usize {
         self.action_encoder.frameskip
     }
+
+    pub fn embedding_dim(&self) -> usize {
+        self.state_encoder.embedding_dim
+    }
 }
 
 impl LeWorldModel {
